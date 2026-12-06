@@ -1,0 +1,122 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/config.dart';
+
+/// خطأ الـAPI: بنحتفظ بكود الخطأ عشان الشاشة تقول رسالة عربية مفهومة.
+class ApiError implements Exception {
+  final int status;
+  final String code;
+  ApiError(this.status, this.code);
+
+  bool get isAuth => status == 401;
+  bool get isDeactivated => code == 'STORE_DEACTIVATED';
+  bool get accountsHidden => code == 'STORE_ACCOUNTS_HIDDEN';
+
+  @override
+  String toString() => 'ApiError($status, $code)';
+}
+
+/// عميل الـAPI بتاع المتجر. كل نداء بيتثبت على توكن المتجر، والسيرفر بيرجّع
+/// بيانات المتجر صاحبه بس — مفيش أى متجر تانى فى الرد.
+class Api {
+  Api._();
+
+  static String? token;
+
+  // عميل واحد مشترك: الاتصالات بتفضل مفتوحة (keep-alive).
+  static final http.Client _c = http.Client();
+
+  static Uri _u(String path, [Map<String, String>? query, String? root]) {
+    final base = Uri.parse('${root ?? Config.apiBase}/$path');
+    return base.replace(queryParameters: {
+      ...base.queryParameters,
+      ...?query,
+      'forceFunctionRegion': Config.functionRegion,
+    });
+  }
+
+  static Future<bool>? _refreshing;
+
+  /// التوكن بيعيش ٣٠ يوم. أول 401 بنحاول نجيبه من جديد مرة واحدة بهدوء.
+  static Future<bool> _refresh() =>
+      _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  static Future<bool> _doRefresh() async {
+    final t = token;
+    if (t == null) return false;
+    try {
+      final r = await _c.post(_u('refresh', null, Config.merchantBase),
+          headers: {'authorization': 'Bearer $t'})
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return false;
+      final j = jsonDecode(r.body);
+      if (j is! Map || j['token'] is! String) return false;
+      token = j['token'] as String;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(Config.tokenKey, token!);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// تفعيل المتجر بكود الاستقبال — بيرجّع التوكن وبيانات المتجر.
+  static Future<Map<String, dynamic>> activate(String code) async {
+    final r = await _c
+        .post(_u('activate', null, Config.merchantBase),
+            headers: {'content-type': 'application/json'},
+            body: jsonEncode({'code': code.trim()}))
+        .timeout(const Duration(seconds: 25));
+    final j = _decode(r);
+    if (r.statusCode >= 400) {
+      throw ApiError(r.statusCode, '${j is Map ? j['error'] ?? '' : ''}');
+    }
+    return Map<String, dynamic>.from(j as Map);
+  }
+
+  static dynamic _decode(http.Response r) {
+    if (r.body.isEmpty) return null;
+    try {
+      return jsonDecode(utf8.decode(r.bodyBytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<dynamic> call(String method, String path,
+      {Object? body,
+      Map<String, String>? query,
+      bool auth = true,
+      bool retried = false,
+      String? base}) async {
+    final uri = _u(path, query, base);
+    final headers = <String, String>{'content-type': 'application/json'};
+    if (auth && token != null) headers['authorization'] = 'Bearer $token';
+    final b = body == null ? null : jsonEncode(body);
+
+    Future<http.Response> send() => switch (method) {
+          'GET' => _c.get(uri, headers: headers),
+          'POST' => _c.post(uri, headers: headers, body: b),
+          'PUT' => _c.put(uri, headers: headers, body: b),
+          'PATCH' => _c.patch(uri, headers: headers, body: b),
+          'DELETE' => _c.delete(uri, headers: headers, body: b),
+          _ => throw ArgumentError(method),
+        };
+
+    final r = await send().timeout(const Duration(seconds: 30));
+    final j = _decode(r);
+    if (r.statusCode == 401 && auth && !retried && await _refresh()) {
+      return call(method, path,
+          body: body, query: query, auth: auth, retried: true, base: base);
+    }
+    if (r.statusCode >= 400) {
+      final code = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';
+      throw ApiError(r.statusCode, code);
+    }
+    return j;
+  }
+}

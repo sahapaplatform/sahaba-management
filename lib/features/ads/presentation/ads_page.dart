@@ -1,0 +1,266 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/data/store_repo.dart';
+import '../../../core/network/merchant_api.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/common_widgets.dart';
+import '../../../core/widgets/feedback.dart';
+
+/// الإعلانات: التاجر بيطلب إعلان من لوحته، والمنصة بتوافق من اللوحة الأم.
+/// الدفع برة النظام (تحويل/كاش) — مفيش أى فلوس بتتحرك جوه اللوحة.
+class AdsPage extends StatefulWidget {
+  const AdsPage({super.key});
+  @override
+  State<AdsPage> createState() => _AdsPageState();
+}
+
+class _AdsPageState extends State<AdsPage> {
+  final repo = StoreRepo.i;
+
+  @override
+  void initState() {
+    super.initState();
+    repo.loadAds();
+  }
+
+  Future<void> _request() async {
+    final data = repo.ads ?? {};
+    final cats = ((data['categories'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    if (cats.isEmpty) {
+      toast(context, 'مفيش تصنيفات متاحة للإعلان دلوقتى', error: true);
+      return;
+    }
+    String? catId = '${cats.first['id']}';
+    final days = TextEditingController(text: '7');
+    final note = TextEditingController();
+    String? err;
+
+    await showFormSheet(
+      context,
+      title: 'طلب إعلان',
+      saveLabel: 'ابعت الطلب',
+      child: StatefulBuilder(
+        builder: (ctx, setSt) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: catId,
+              decoration: const InputDecoration(labelText: 'التصنيف'),
+              items: [
+                for (final c in cats)
+                  DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}')),
+              ],
+              onChanged: (v) => setSt(() => catId = v),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: days,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: 'عدد الأيام', errorText: err),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: note,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'ملاحظة للمنصة (اختياري)'),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'الطلب بيتبعت للمنصة، وبعد الموافقة بيتشغّل. الدفع بيتم برة النظام مع فريق سحابة.',
+              style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
+            ),
+          ],
+        ),
+      ),
+      onSave: () async {
+        final d = int.tryParse(days.text.trim()) ?? 0;
+        if (d <= 0 || d > 365) {
+          err = 'اكتب عدد أيام صحيح';
+          return false;
+        }
+        try {
+          await repo.requestAd({
+            'category_id': catId,
+            'days': d,
+            if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
+          });
+          return true;
+        } catch (_) {
+          err = 'مقدرناش نبعت الطلب، جرّب تاني';
+          return false;
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: repo,
+      builder: (context, _) {
+        final d = repo.ads ?? {};
+        final campaigns = ((d['campaigns'] as List?) ?? const []);
+        final requests = ((d['requests'] as List?) ?? const []);
+        final balance = num.tryParse('${d['balance'] ?? 0}') ?? 0;
+
+        return ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            PageHeader(
+              title: 'الإعلانات',
+              sub: 'ظهور متجرك فى بلوك «متاجر مميزة» على الصفحة الرئيسية',
+              actions: [
+                if (MerchantApi.available)
+                  Tooltip(
+                    message: repo.canRequestAds
+                        ? ''
+                        : 'الحساب موقوف مؤقتًا — سدّد المستحقات الأول',
+                    child: FilledButton.icon(
+                      onPressed: repo.canRequestAds ? _request : null,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('طلب إعلان'),
+                    ),
+                  ),
+              ],
+            ),
+            if (!MerchantApi.available)
+              const SectionCard(
+                title: 'الإعلانات',
+                icon: Icons.campaign_outlined,
+                child: EmptyState(
+                  icon: Icons.construction_outlined,
+                  text: 'القسم ده بيتفتح مع تحديث اللوحة',
+                  sub: 'طلبات الإعلانات محتاجة خدمة اللوحة الجديدة، ولسه مش متنشرة',
+                ),
+              )
+            else if (repo.adsLoading && repo.ads == null)
+              const Loader()
+            else if (repo.adsError && repo.ads == null)
+              ErrorBox(onRetry: repo.loadAds)
+            else ...[
+              SectionCard(
+                title: 'الحملات',
+                icon: Icons.campaign_outlined,
+                actions: [
+                  Pill('رصيد ${money(balance)}', balance > 0 ? kBrand : kMuted),
+                ],
+                child: campaigns.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.campaign_outlined,
+                        text: 'مفيش حملات شغالة',
+                        sub: 'ابعت طلب إعلان والمنصة هتوافق عليه',
+                      )
+                    : Column(
+                        children: [
+                          for (final raw in campaigns) _CampaignRow(c: Map<String, dynamic>.from(raw as Map)),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 12),
+              SectionCard(
+                title: 'طلبات الإعلانات',
+                icon: Icons.pending_actions_outlined,
+                child: requests.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.pending_actions_outlined,
+                        text: 'مفيش طلبات',
+                      )
+                    : Column(
+                        children: [
+                          for (final raw in requests) _RequestRow(r: Map<String, dynamic>.from(raw as Map)),
+                        ],
+                      ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CampaignRow extends StatelessWidget {
+  final Map<String, dynamic> c;
+  const _CampaignRow({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = '${c['status']}';
+    final active = status == 'active';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+              color: (active ? kBrand : kMuted).withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(9)),
+          child: Icon(Icons.campaign_outlined, size: 17, color: active ? kBrand : kMuted),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${c['category_name'] ?? '—'}',
+                  style: const TextStyle(
+                      fontSize: 13.5, fontWeight: FontWeight.w700, color: kInk)),
+              Text(
+                  '${c['days_used'] ?? 0} من ${c['days_purchased'] ?? 0} يوم • ${c['impressions_count'] ?? 0} ظهور • ${c['clicks_count'] ?? 0} نقرة',
+                  style: const TextStyle(fontSize: 11.5, color: kMuted)),
+            ],
+          ),
+        ),
+        Pill(
+          active
+              ? 'شغالة'
+              : status == 'finished'
+                  ? 'خلصت'
+                  : status == 'pending'
+                      ? 'مستنية'
+                      : status,
+          active ? kBrand : (status == 'pending' ? kWarn : kMuted),
+        ),
+      ]),
+    );
+  }
+}
+
+class _RequestRow extends StatelessWidget {
+  final Map<String, dynamic> r;
+  const _RequestRow({required this.r});
+
+  @override
+  Widget build(BuildContext context) {
+    final status = '${r['status']}';
+    final (label, color) = switch (status) {
+      'approved' => ('اتوافق', kBrand),
+      'rejected' => ('مرفوض', kDanger),
+      'cancelled' => ('ملغي', kMuted),
+      _ => ('مستني موافقة', kWarn),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${r['category_name'] ?? '—'} • ${r['days'] ?? 0} يوم',
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
+              Text('${dateOf('${r['created_at']}')}',
+                  style: const TextStyle(fontSize: 11.5, color: kMuted)),
+            ],
+          ),
+        ),
+        Pill(label, color),
+      ]),
+    );
+  }
+}

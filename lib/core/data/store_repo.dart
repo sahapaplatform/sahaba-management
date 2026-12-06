@@ -1,0 +1,456 @@
+import 'package:flutter/foundation.dart';
+
+import '../network/api.dart';
+import '../network/merchant_api.dart';
+
+/// مصدر البيانات الوحيد للوحة: كل الشاشات بتقرا من هنا، وكل نداء بيمر على
+/// توكن المتجر، فمفيش شاشة بتقدر تشوف غير بيانات متجرها.
+class StoreRepo extends ChangeNotifier {
+  StoreRepo._();
+  static final StoreRepo i = StoreRepo._();
+
+  // ---------- الطلبات ----------
+  List<Map<String, dynamic>> orders = [];
+  bool ordersLoading = false;
+  bool ordersError = false;
+  DateTime? ordersAt;
+  bool hasOlder = false;
+  bool loadingOlder = false;
+  String? _oldest;
+
+  // ---------- المنيو ----------
+  List<Map<String, dynamic>> items = [];
+  bool itemsLoading = false;
+  bool itemsError = false;
+
+  // ---------- منيو كامل بالأسعار (دالة اللوحة) ----------
+  List<Map<String, dynamic>> menu = [];
+  bool menuLoading = false;
+  bool menuError = false;
+
+  // ---------- المواعيد ----------
+  List<Map<String, dynamic>> hours = [];
+  bool hoursLoading = false;
+  bool hoursError = false;
+
+  // ---------- المحظورين ----------
+  List<Map<String, dynamic>> blocked = [];
+  bool blockedLoading = false;
+  bool blockedError = false;
+
+  // ---------- الحسابات ----------
+  Map<String, dynamic>? subscription;
+  Map<String, dynamic>? billing;
+  bool accountsLoading = false;
+  bool accountsError = false;
+  bool accountsHidden = false;
+
+  // ---------- التقارير ----------
+  Map<String, dynamic>? report;
+  bool reportLoading = false;
+  bool reportError = false;
+  String reportFrom = 'week';
+
+  // ---------- المتجر ----------
+  Map<String, dynamic>? storeInfo;
+  bool storeLoading = false;
+  bool storeError = false;
+
+  // ---------- الإعلانات ----------
+  Map<String, dynamic>? ads;
+  bool adsLoading = false;
+  bool adsError = false;
+
+  bool get merchantAvailable => MerchantApi.available;
+
+  void reset() {
+    orders = [];
+    menu = [];
+    items = [];
+    hours = [];
+    blocked = [];
+    subscription = null;
+    billing = null;
+    report = null;
+    storeInfo = null;
+    ads = null;
+    accountsHidden = false;
+    hasOlder = false;
+    _oldest = null;
+    ordersAt = null;
+    notifyListeners();
+  }
+
+  /// أى 401 معناه الجلسة انتهت — الشاشات بتقرا الفلاج ده وتطلع لشاشة الدخول.
+  void _fail(Object e) {
+    if (e is ApiError && e.isAuth) {
+      onExpired?.call();
+    }
+  }
+
+  VoidCallback? onExpired;
+
+  // ===================== الطلبات =====================
+
+  Future<void> loadOrders({bool quiet = false}) async {
+    if (!quiet) {
+      ordersLoading = true;
+      ordersError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await Api.call('GET', 'app/orders', query: {'limit': '200'});
+      final got = (j['orders'] as List?) ?? [];
+      orders = got.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      ordersAt = DateTime.now();
+      ordersError = false;
+      _oldest = orders.isEmpty ? null : '${orders.last['created_at']}';
+      hasOlder = orders.length >= 200;
+    } catch (e) {
+      _fail(e);
+      ordersError = true;
+    } finally {
+      ordersLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// صفحة أقدم من آخر طلب عندنا (تاريخ كامل بدل آخر ٢٠٠ بس).
+  Future<void> loadOlderOrders() async {
+    final before = _oldest;
+    if (before == null || loadingOlder || !hasOlder) return;
+    loadingOlder = true;
+    notifyListeners();
+    try {
+      final j = await MerchantApi.get('merchant/orders',
+          query: {'before': before, 'limit': '100'});
+      final got = ((j['orders'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      if (got.isEmpty) {
+        hasOlder = false;
+      } else {
+        orders = [...orders, ...got];
+        _oldest = '${got.last['created_at']}';
+        hasOlder = j['has_more'] == true;
+      }
+    } catch (e) {
+      _fail(e);
+      hasOlder = false;
+    } finally {
+      loadingOlder = false;
+      notifyListeners();
+    }
+  }
+
+  /// بحث فى كل تاريخ المتجر (مش بس آخر ٢٠٠).
+  Future<List<Map<String, dynamic>>> searchOrders(String q) async {
+    if (q.trim().isEmpty) return orders;
+    final j = await MerchantApi.get('merchant/orders',
+        query: {'q': q.trim(), 'limit': '100'});
+    return ((j['orders'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  Future<void> setOrderStatus(String id, String status, {String? reason}) async {
+    await Api.call('PATCH', 'app/orders/$id/status',
+        body: {'status': status, if (reason != null) 'reason': reason});
+    await loadOrders(quiet: true);
+  }
+
+  Future<void> cashCollected(String id) async {
+    await Api.call('PATCH', 'app/orders/$id/cash-collected');
+    await loadOrders(quiet: true);
+  }
+
+  // ===================== المنيو =====================
+
+  Future<void> loadItems({bool quiet = false}) async {
+    if (!quiet) {
+      itemsLoading = true;
+      itemsError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await Api.call('GET', 'app/items');
+      items = ((j['items'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      itemsError = false;
+    } catch (e) {
+      _fail(e);
+      itemsError = true;
+    } finally {
+      itemsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setItemAvailable(Map<String, dynamic> it, bool v) async {
+    final old = it['is_available'];
+    it['is_available'] = v;
+    notifyListeners();
+    try {
+      await Api.call('PATCH', 'app/items/${it['id']}', body: {'is_available': v});
+    } catch (e) {
+      it['is_available'] = old;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> setOptionActive(Map<String, dynamic> o, bool v) async {
+    final old = o['is_active'];
+    o['is_active'] = v;
+    notifyListeners();
+    try {
+      await Api.call('PATCH', 'app/modifier-options/${o['id']}',
+          body: {'is_active': v});
+    } catch (e) {
+      o['is_active'] = old;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// سويتش واحد لمجموعة إضافات كاملة: بيشغّل/يقفل كل خياراتها.
+  Future<void> setGroupActive(Map<String, dynamic> g, bool v) async {
+    for (final o in (g['options'] as List?) ?? []) {
+      final m = Map<String, dynamic>.from(o as Map);
+      if ((m['is_active'] == true) != v) await setOptionActive(m, v);
+    }
+  }
+
+  /// منيو المتجر بالأسعار والأقسام. لو دالة اللوحة لسه مش متاحة بنرجع
+  /// للأصناف من دالة التطبيق (من غير أسعار) بدل ما الشاشة تفضل فاضية.
+  Future<void> loadMenu({bool quiet = false}) async {
+    if (!quiet) {
+      menuLoading = true;
+      menuError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/menu');
+      menu = ((j['categories'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      menuError = false;
+    } catch (e) {
+      _fail(e);
+      menuError = true;
+      menu = [];
+    } finally {
+      menuLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // ===================== المواعيد =====================
+
+  Future<void> loadHours({bool quiet = false}) async {
+    if (!quiet) {
+      hoursLoading = true;
+      hoursError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await Api.call('GET', 'app/hours');
+      hours = ((j['hours'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      hoursError = false;
+    } catch (e) {
+      _fail(e);
+      hoursError = true;
+    } finally {
+      hoursLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveHours(List<Map<String, dynamic>> list) async {
+    await Api.call('PUT', 'app/hours', body: {'hours': list});
+    hours = list;
+    notifyListeners();
+  }
+
+  // ===================== المحظورين =====================
+
+  Future<void> loadBlocked({bool quiet = false}) async {
+    if (!quiet) {
+      blockedLoading = true;
+      blockedError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await Api.call('GET', 'app/blocked-phones');
+      blocked = ((j['items'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      blockedError = false;
+    } catch (e) {
+      _fail(e);
+      blockedError = true;
+    } finally {
+      blockedLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> blockPhone(String phone, {String? note}) async {
+    await Api.call('POST', 'app/blocked-phones',
+        body: {'phone': phone, if (note != null && note.isNotEmpty) 'note': note});
+    await loadBlocked(quiet: true);
+  }
+
+  Future<void> unblockPhone(String id) async {
+    await Api.call('DELETE', 'app/blocked-phones/$id');
+    blocked = blocked.where((e) => '${e['id']}' != id).toList();
+    notifyListeners();
+  }
+
+  // ===================== الاشتراك والحسابات =====================
+
+  Future<void> loadAccounts({bool quiet = false}) async {
+    if (!quiet) {
+      accountsLoading = true;
+      accountsError = false;
+      notifyListeners();
+    }
+    try {
+      final s = await Api.call('GET', 'app/subscription');
+      subscription = s['subscription'] is Map
+          ? Map<String, dynamic>.from(s['subscription'] as Map)
+          : null;
+      accountsHidden = false;
+      accountsError = false;
+    } on ApiError catch (e) {
+      if (e.accountsHidden) {
+        // الأدمن قافل كارت الحسابات للمتجر: مفيش اشتراك ولا حسابات تتعرض.
+        accountsHidden = true;
+        subscription = null;
+        billing = null;
+      } else {
+        _fail(e);
+        accountsError = true;
+      }
+    } catch (e) {
+      _fail(e);
+      accountsError = true;
+    }
+    try {
+      if (!accountsHidden) {
+        final b = await Api.call('GET', 'app/billing');
+        billing = Map<String, dynamic>.from(b as Map);
+      }
+    } on ApiError catch (e) {
+      if (e.accountsHidden) accountsHidden = true;
+    } catch (_) {}
+    accountsLoading = false;
+    notifyListeners();
+  }
+
+  // ===================== التقارير =====================
+
+  Future<void> loadReport(String range) async {
+    reportFrom = range;
+    reportLoading = true;
+    reportError = false;
+    notifyListeners();
+    try {
+      final j = await MerchantApi.get('merchant/reports',
+          query: {'range': range});
+      report = j;
+      reportError = false;
+    } catch (e) {
+      _fail(e);
+      reportError = true;
+    } finally {
+      reportLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // ===================== المناديب =====================
+
+  // ===================== حالة الحساب =====================
+  Map<String, dynamic>? account;
+  bool accountLoading = false;
+
+  bool get accountExpired => account?['expired'] == true;
+  bool get accountDue => account?['due'] == true;
+  bool get accountBlocked => accountExpired || accountDue;
+  bool get canRequestAds => account?['can_request_ads'] != false;
+  String? get supportWhatsApp {
+    final v = '${account?['support_whatsapp'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
+    return v.isEmpty ? null : v;
+  }
+
+  /// حالة الاشتراك والمستحقات: قراءة بس، ولو النداء فشل الشاشات بتفضل شغالة.
+  Future<void> loadAccount({bool quiet = false}) async {
+    if (!quiet) {
+      accountLoading = true;
+      notifyListeners();
+    }
+    try {
+      account = await MerchantApi.get('merchant/account');
+    } catch (_) {
+      // مش حاجز: الشاشة بتشتغل من غير الشريط.
+    } finally {
+      accountLoading = false;
+      notifyListeners();
+    }
+  }
+
+  // ===================== إعدادات المتجر =====================
+  Future<void> loadStore({bool quiet = false}) async {
+    if (!quiet) {
+      storeLoading = true;
+      storeError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/store');
+      storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
+      storeError = false;
+    } catch (e) {
+      _fail(e);
+      storeError = true;
+    } finally {
+      storeLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> saveStore(Map<String, dynamic> patch) async {
+    final j = await MerchantApi.send('PATCH', 'merchant/store', body: patch);
+    storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
+    notifyListeners();
+  }
+
+  // ===================== الإعلانات =====================
+
+  Future<void> loadAds({bool quiet = false}) async {
+    if (!quiet) {
+      adsLoading = true;
+      adsError = false;
+      notifyListeners();
+    }
+    try {
+      ads = await MerchantApi.get('merchant/ads');
+      adsError = false;
+    } catch (e) {
+      _fail(e);
+      adsError = true;
+    } finally {
+      adsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> requestAd(Map<String, dynamic> body) async {
+    await MerchantApi.send('POST', 'merchant/ads/request', body: body);
+    await loadAds(quiet: true);
+  }
+}

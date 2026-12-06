@@ -1,0 +1,40 @@
+import '../config/config.dart';
+import 'api.dart';
+
+/// نداءات لوحة التاجر الإضافية (تقارير، مناديب، إعدادات المتجر، إعلانات).
+/// دى شغالة على دالة `merchant` المنفصلة، مش على دالة التطبيق. لو الدالة
+/// لسه مش منشورة بترجع 404، وبنعلّم `available = false` عشان الشاشة تقول
+/// الحقيقة بدل ما تعرض أرقام وهمية.
+class MerchantApi {
+  MerchantApi._();
+  static final MerchantApi i = MerchantApi._();
+
+  static bool available = true;
+
+  static Future<dynamic> _call(String method, String path,
+      {Object? body, Map<String, String>? query}) async {
+    if (!available) throw ApiError(404, 'MERCHANT_API_MISSING');
+    try {
+      return await Api.call(
+        method,
+        path.replaceFirst(RegExp(r'^merchant/'), ''),
+        body: body,
+        query: query,
+        base: Config.merchantBase,
+      );
+    } on ApiError catch (e) {
+      if (e.status == 404) available = false;
+      rethrow;
+    }
+  }
+
+  static Future<Map<String, dynamic>> get(String path,
+          {Map<String, String>? query}) async =>
+      Map<String, dynamic>.from(
+          (await _call('GET', path, query: query) as Map));
+
+  static Future<Map<String, dynamic>> send(String method, String path,
+          {Object? body}) async =>
+      Map<String, dynamic>.from(
+          (await _call(method, path, body: body) as Map));
+}

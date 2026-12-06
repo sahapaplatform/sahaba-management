@@ -1,0 +1,268 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/data/store_repo.dart';
+import '../../../core/network/merchant_api.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
+import '../../../core/widgets/common_widgets.dart';
+
+/// التقارير: مبيعات الفترة، متوسط الفاتورة، أكثر الأصناف، والتوزيع بالساعة واليوم.
+/// كل الأرقام من السيرفر (دالة اللوحة) — مفيش حساب فى الواجهة.
+class ReportsPage extends StatefulWidget {
+  const ReportsPage({super.key});
+  @override
+  State<ReportsPage> createState() => _ReportsPageState();
+}
+
+class _ReportsPageState extends State<ReportsPage> {
+  final repo = StoreRepo.i;
+
+  @override
+  void initState() {
+    super.initState();
+    repo.loadReport(repo.reportFrom);
+  }
+
+  static const _ranges = [('today', 'النهاردة'), ('week', 'آخر ٧ أيام'), ('month', 'الشهر ده')];
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: repo,
+      builder: (context, _) {
+        final r = repo.report;
+        return ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            PageHeader(
+              title: 'التقارير',
+              sub: r == null ? '' : '${dateOf('${r['from']}')} → ${dateOf('${r['to']}')}',
+              actions: [
+                OutlinedButton.icon(
+                  onPressed: () => repo.loadReport(repo.reportFrom),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('تحديث'),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (final x in _ranges)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ChoiceChip(
+                      label: Text(x.$2),
+                      selected: repo.reportFrom == x.$1,
+                      onSelected: (_) => repo.loadReport(x.$1),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (!MerchantApi.available)
+              const SectionCard(
+                title: 'التقارير',
+                icon: Icons.query_stats_outlined,
+                child: EmptyState(
+                  icon: Icons.construction_outlined,
+                  text: 'القسم ده بيتفتح مع تحديث اللوحة',
+                  sub: 'التقارير محتاجة خدمة اللوحة الجديدة، ولسه مش متنشرة',
+                ),
+              )
+            else if (repo.reportLoading && r == null)
+              const Loader()
+            else if (repo.reportError && r == null)
+              ErrorBox(onRetry: () => repo.loadReport(repo.reportFrom))
+            else if (r != null) ...[
+              LayoutBuilder(builder: (context, c) {
+                final cols = c.maxWidth > 900 ? 4 : (c.maxWidth > 560 ? 2 : 1);
+                final w = (c.maxWidth - (cols - 1) * 12) / cols;
+                return Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    SizedBox(
+                      width: w,
+                      child: StatCard(
+                        label: 'المبيعات',
+                        value: money(num.tryParse('${r['sales'] ?? 0}')),
+                        icon: Icons.payments_outlined,
+                      ),
+                    ),
+                    SizedBox(
+                      width: w,
+                      child: StatCard(
+                        label: 'عدد الطلبات',
+                        value: intNum(num.tryParse('${r['orders'] ?? 0}')),
+                        icon: Icons.receipt_long_outlined,
+                        color: kInfo,
+                        sub: '${r['cancelled'] ?? 0} ملغي',
+                      ),
+                    ),
+                    SizedBox(
+                      width: w,
+                      child: StatCard(
+                        label: 'متوسط الفاتورة',
+                        value: money(num.tryParse('${r['avg'] ?? 0}')),
+                        icon: Icons.trending_up,
+                        color: kWarn,
+                      ),
+                    ),
+                    SizedBox(
+                      width: w,
+                      child: StatCard(
+                        label: 'رسوم التوصيل',
+                        value: money(num.tryParse('${r['delivery_fees'] ?? 0}')),
+                        icon: Icons.delivery_dining_outlined,
+                        color: kMuted,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+              const SizedBox(height: 14),
+              SectionCard(
+                title: 'أكثر الأصناف مبيعًا',
+                icon: Icons.local_fire_department_outlined,
+                child: _TopItems(items: (r['top_items'] as List?) ?? const []),
+              ),
+              const SizedBox(height: 12),
+              SectionCard(
+                title: 'المبيعات بالساعة',
+                icon: Icons.schedule_outlined,
+                tip: 'كل عمود ساعة من ساعات اليوم: طوله نسبة المبيعات فيها.',
+                child: _Bars(
+                  data: ((r['by_hour'] as List?) ?? const [])
+                      .map((e) => (
+                            label: '${(e as Map)['hour']}',
+                            value: num.tryParse('${e['sales'] ?? e['orders'] ?? 0}') ?? 0
+                          ))
+                      .toList(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SectionCard(
+                title: 'المبيعات بالأيام',
+                icon: Icons.calendar_month_outlined,
+                child: _Bars(
+                  data: ((r['by_day'] as List?) ?? const [])
+                      .map((e) => (
+                            label: '${(e as Map)['date']}'.split('-').length == 3
+                                ? '${(e)['date']}'.substring(5)
+                                : '${e['date']}',
+                            value: num.tryParse('${e['sales'] ?? e['orders'] ?? 0}') ?? 0
+                          ))
+                      .toList(),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TopItems extends StatelessWidget {
+  final List items;
+  const _TopItems({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const EmptyState(icon: Icons.inbox_outlined, text: 'مفيش مبيعات فى الفترة دى');
+    }
+    final maxQty = items.fold<num>(1, (a, e) {
+      final q = num.tryParse('${(e as Map)['qty'] ?? 0}') ?? 0;
+      return q > a ? q : a;
+    });
+    return Column(
+      children: [
+        for (final raw in items) Builder(builder: (context) {
+          final e = raw as Map;
+          final qty = num.tryParse('${e['qty'] ?? 0}') ?? 0;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Text('${e['name']}',
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
+                  ),
+                  Text('${intNum(qty)} × • ${money(num.tryParse('${e['sales'] ?? 0}'))}',
+                      style: const TextStyle(fontSize: 12, color: kMuted)),
+                ]),
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: maxQty == 0 ? 0 : (qty / maxQty).toDouble().clamp(0, 1),
+                    minHeight: 5,
+                    backgroundColor: kLine,
+                    valueColor: const AlwaysStoppedAnimation(kBrand),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _Bars extends StatelessWidget {
+  final List<({String label, num value})> data;
+  const _Bars({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    if (data.isEmpty) {
+      return const EmptyState(icon: Icons.bar_chart_outlined, text: 'مفيش بيانات فى الفترة دى');
+    }
+    final max = data.fold<num>(1, (a, e) => e.value > a ? e.value : a);
+    return SizedBox(
+      height: 130,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final d in data)
+            Expanded(
+              child: Tooltip(
+                message: '${d.label}: ${money(d.value)}',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FractionallySizedBox(
+                            heightFactor: (d.value / max).toDouble().clamp(0.02, 1),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: kBrand.withValues(alpha: 0.75),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(d.label,
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 9, color: kMuted)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
