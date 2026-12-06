@@ -1,0 +1,44 @@
+name: Deploy merchant dashboard to Firebase Hosting
+# النشر بيجري بعد ما الـCI يخلص ناجح على main بس، فكوميت بيفشل فيه analyze/test/db-tests
+# مابيوصلش للـlive. workflow_dispatch لسه بينشر يدوي لما نحتاج.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+# نشر واحد بس في نفس الوقت لكل مستودع: كوميتين ورا بعض مابيعملوش نشر متوازي،
+# والأقدم بيتلغي لصالح الأحدث بدل ما ينزل الـlive بعد اللي بعده.
+concurrency:
+  group: firebase-live-${{ github.repository }}
+  cancel-in-progress: true
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --no-web-resources-cdn -o dist
+      - name: Deploy credentials
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Deploy
+        env:
+          PROJECT: menue-df707
+          CHANNEL: live
+        run: |
+          if [ "$CHANNEL" = "live" ]; then
+            npx -y firebase-tools@latest deploy --only hosting --project "$PROJECT" --non-interactive
+          else
+            npx -y firebase-tools@latest hosting:channel:deploy preview-verify --project "$PROJECT" --expires 7d --non-interactive
+          fi
