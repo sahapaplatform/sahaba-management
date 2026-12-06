@@ -81,7 +81,7 @@ class _LoginPageState extends State<LoginPage> {
                           : const Text('دخول'),
                     ),
                     const SizedBox(height: 12),
-                    const Text('الكود هو نفسه كود تطبيق الاستقبال. لو مش معاك، كلّم الدعم.',
+                    const Text('كود لوحة التاجر منفصل عن كود تطبيق الاستقبال. لو مش معاك، كلّم الدعم.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 11.5, color: kMuted)),
                   ],
