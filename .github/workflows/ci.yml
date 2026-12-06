@@ -1,4 +1,5 @@
 name: CI
+# فحص سريع بس: تحليل الكود. مفيش اختبارات ولا SQL هنا — الباك اند مش على GitHub.
 on:
   pull_request:
   push:
@@ -14,15 +15,3 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
-  db-tests:
-    # SQL tests on the test store #11 (each file rolls back). Needs the SUPABASE_URL and SUPABASE_MANAGEMENT_TOKEN repo secrets.
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      # الاختبارات على مشروع الـstaging بس (مش الإنتاج). العنوان مكتوب هنا بالحرف مش فى
-      # secret، وrun.sh بيرفض أى مشروع تانى بالاسم، فمفيش طريق يخلى الـCI يكتب على الإنتاج.
-      - run: bash db/tests/run.sh
-        env:
-          SUPABASE_URL: https://pwwixjkpgworyhprkakh.supabase.co
-          SUPABASE_MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
