@@ -112,8 +112,13 @@ class _ClockLineComparator extends LocalFileComparator {
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {
     if (!golden.path.contains('orders_')) {
-      final ok = await super.compare(imageBytes, golden);
-      if (ok) return true;
+      // super.compare بيرمي استثناء عند الفشل (مش بيرجع false)، فبنمسكه
+      // وبعدها بنشوف لو الفرق كله في حدود المسموح.
+      try {
+        if (await super.compare(imageBytes, golden)) return true;
+      } catch (_) {
+        // بنكمّل لفحص الفرق المسموح.
+      }
       return _withinStray(imageBytes, golden);
     }
     final goldenBytes = await getGoldenBytes(golden);
