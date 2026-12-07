@@ -24,6 +24,8 @@ class AccountCubit extends Cubit<AccountState> {
       expired: _repo.expired,
       balance: num.tryParse('${_repo.account?['balance'] ?? 0}')?.toDouble() ?? 0,
       supportPhone: _repo.supportWhatsApp,
+      canTakeOrders: _repo.canTakeOrders,
+      debtOverLimit: _repo.debtOverLimit,
     ));
   }
 
