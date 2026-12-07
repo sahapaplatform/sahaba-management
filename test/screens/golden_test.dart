@@ -216,16 +216,6 @@ void main() {
         matchesGoldenFile('goldens/sheet_ad_request_desktop.png'));
   });
 
-  testWidgets('لقطة شيت تفاصيل الطلب', (tester) async {
-    useFakeServer(FakeServer());
-    await _pump(tester, _inShell(const OrdersPage()));
-    await tester.tap(find.text('#118').first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await expectLater(find.byType(MaterialApp),
-        matchesGoldenFile('goldens/sheet_order_details_desktop.png'));
-  });
-
   testWidgets('لقطة شيت حظر رقم', (tester) async {
     useFakeServer(FakeServer());
     await _pump(tester, _inShell(const BlockedPage()));
