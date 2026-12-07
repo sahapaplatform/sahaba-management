@@ -1,28 +1,30 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/subscription_repo.dart';
+import '../state/subscription_cubit.dart';
+import '../state/subscription_state.dart';
 
 /// الاشتراك والفواتير: الباقة الحالية، استهلاك سقف الطلبات، والمستحق الشهرى
 /// بحركاته. الكروت دى ثابتة فى لوحة التاجر مهما كانت إعدادات الإخفاء — الإخفاء
 /// بيخص تطبيق العميل/الاستقبال بس (قرار أحمد 2026-12-07).
-class SubscriptionPage extends StatefulWidget {
+class SubscriptionPage extends StatelessWidget {
   const SubscriptionPage({super.key});
+
   @override
-  State<SubscriptionPage> createState() => _SubscriptionPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => SubscriptionCubit(SubscriptionRepo())..start(),
+      child: const _SubscriptionView(),
+    );
+  }
 }
 
-class _SubscriptionPageState extends State<SubscriptionPage> {
-  final repo = StoreRepo.i;
-
-  @override
-  void initState() {
-    super.initState();
-    repo.loadAccounts();
-  }
+class _SubscriptionView extends StatelessWidget {
+  const _SubscriptionView();
 
   Color _subColor(SubState st) {
     switch (st.phase) {
@@ -44,11 +46,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final s = repo.subscription;
-        final b = repo.billing;
+    final cubit = context.read<SubscriptionCubit>();
+    return BlocBuilder<SubscriptionCubit, SubscriptionUiState>(
+      builder: (context, state) {
+        final s = state.subscription;
+        final b = state.billing;
         final st = subStateOf(s);
         final c = _subColor(st);
 
@@ -60,16 +62,16 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               sub: 'الباقة والمستحق الشهرى',
               actions: [
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadAccounts(),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
               ],
             ),
-            if (repo.accountsLoading && s == null && b == null)
+            if (state.loading && s == null && b == null)
               const Loader()
-            else if (repo.accountsError && s == null)
-              ErrorBox(onRetry: repo.loadAccounts)
+            else if (state.error && s == null)
+              ErrorBox(onRetry: cubit.refresh)
             else ...[
               SectionCard(
                 title: 'الباقة الحالية',
