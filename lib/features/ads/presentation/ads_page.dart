@@ -33,6 +33,8 @@ class _AdsPageState extends State<AdsPage> {
     // ده الخيار الافتراضى لأن أكتر العملاء مبيفتحوش تصنيف أصلاً.
     const allKey = 'all';
     String? catId = allKey;
+    // الأسعار كلها جاية جاهزة من GET merchant/ads (نفس دالة الحل اللى بتسعّر الحملة وقت الإنشاء)،
+    // فمفيش أى قاعدة تسعير هنا: الفورم بيضرب سعر اليوم × عدد الأيام بس.
     final days = TextEditingController(text: '7');
     final note = TextEditingController();
     String? err;
@@ -60,7 +62,14 @@ class _AdsPageState extends State<AdsPage> {
             TextField(
               controller: days,
               keyboardType: TextInputType.number,
+              onChanged: (_) => setSt(() {}),
               decoration: InputDecoration(labelText: 'عدد الأيام', errorText: err),
+            ),
+            const SizedBox(height: 10),
+            _PriceSummary(
+              key: const Key('ad-total'),
+              dailyPrice: adDailyPrice(data, catId == allKey ? null : catId),
+              days: int.tryParse(days.text.trim()) ?? 0,
             ),
             const SizedBox(height: 10),
             TextField(
@@ -180,6 +189,45 @@ class _AdsPageState extends State<AdsPage> {
           ],
         );
       },
+    );
+  }
+}
+
+/// السعر اليومى لتصنيف (null = «كل التصنيفات») من رد GET merchant/ads.
+/// لو التصنيف مالوش سعر فى الرد، بنرجع للسعر العام اللى السيرفر باعته.
+num? adDailyPrice(Map<String, dynamic> data, String? categoryId) {
+  num? n(Object? v) => v == null ? null : num.tryParse('$v');
+  if (categoryId == null) return n(data['all_daily_price']) ?? n(data['daily_price']);
+  for (final raw in (data['categories'] as List?) ?? const []) {
+    final c = Map<String, dynamic>.from(raw as Map);
+    if ('${c['id']}' == categoryId) return n(c['daily_price']) ?? n(data['daily_price']);
+  }
+  return n(data['daily_price']);
+}
+
+/// الإجمالى قبل ما التاجر يبعت الطلب: عدد الأيام × سعر اليوم.
+class _PriceSummary extends StatelessWidget {
+  final num? dailyPrice;
+  final int days;
+  const _PriceSummary({super.key, required this.dailyPrice, required this.days});
+
+  @override
+  Widget build(BuildContext context) {
+    final price = dailyPrice;
+    final String text;
+    if (price == null) {
+      text = 'السعر هيتحدد من المنصة بعد الطلب';
+    } else if (days <= 0) {
+      text = 'سعر اليوم ${money(price)}';
+    } else {
+      text = 'سعر اليوم ${money(price)} × $days يوم = الإجمالى ${money(price * days)}';
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+          color: kBrand.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+      child: Text(text,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: kInk)),
     );
   }
 }
