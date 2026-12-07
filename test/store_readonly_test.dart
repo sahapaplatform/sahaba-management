@@ -93,6 +93,31 @@ void main() {
     expect(srv.calls.any((c) => c.startsWith('PATCH')), isFalse);
   });
 
+  testWidgets('رابط المنيو مابيظهرش للمتجر خالص', (t) async {
+    await _pump(t);
+    expect(find.text('رابط المنيو'), findsNothing);
+    expect(find.textContaining('burger-lab'), findsNothing);
+  });
+
+  testWidgets('بلوك الحالة فاضل فيه التصنيف والفتح والطلبات', (t) async {
+    await _pump(t);
+    expect(find.text('الحالة'), findsOneWidget);
+    expect(find.text('التصنيف'), findsOneWidget);
+    expect(find.text('مطاعم'), findsOneWidget);
+    expect(find.text('مفتوح للعملاء'), findsOneWidget);
+    expect(find.text('بيستقبل طلبات'), findsOneWidget);
+    expect(find.text('أيوة'), findsOneWidget);
+    expect(find.text('لأ'), findsOneWidget);
+  });
+
+  testWidgets('لو اللوحة مش متاحة: مفيش رابط منيو فى الكارت البديل', (t) async {
+    MerchantApi.available = false;
+    await _pump(t);
+    expect(find.text('اسم المتجر'), findsOneWidget);
+    expect(find.text('رابط المنيو'), findsNothing);
+    expect(find.textContaining('burger-lab'), findsNothing);
+  });
+
   testWidgets('الخانة الفاضية بس بتتفتح للتعبئة', (t) async {
     start(StoreServer(store: {'phone': null}));
     await _pump(t);
