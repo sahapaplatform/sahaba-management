@@ -1,34 +1,56 @@
-import 'package:flutter/foundation.dart';
-
-import '../../../core/data/store_repo.dart';
+import '../../../core/data/feature_repo.dart';
+import '../../../core/network/merchant_api.dart';
 import '../../account/domain/account_repo.dart';
 
-/// ريبو إعدادات المتجر: بيانات المتجر وتعبئة الخانات الناقصة.
-/// رقم الدعم جوه `AccountRepo`، فبنسمع للاتنين.
-class StoreSettingsRepo {
-  StoreSettingsRepo([StoreRepo? store, AccountRepo? account])
-      : _store = store ?? StoreRepo.i,
-        _account = account ?? AccountRepo.i;
-
-  final StoreRepo _store;
-  final AccountRepo _account;
-
-  Map<String, dynamic>? get info => _store.storeInfo;
-  bool get loading => _store.storeLoading;
-  bool get error => _store.storeError;
-  String? get supportPhone => _account.supportWhatsApp;
-
-  void addListener(VoidCallback listener) {
-    _store.addListener(listener);
-    _account.addListener(listener);
+/// ريبو إعدادات المتجر: بيانات المتجر وتعبئة الخانات الناقصة — مالك الحالة لوحده.
+/// رقم الدعم جوه `AccountRepo`، فبنمرر تغييراته للمستمعين هنا.
+class StoreSettingsRepo extends FeatureRepo {
+  StoreSettingsRepo._() {
+    AccountRepo.i.addListener(notifyListeners);
   }
 
-  void removeListener(VoidCallback listener) {
-    _store.removeListener(listener);
-    _account.removeListener(listener);
+  static final StoreSettingsRepo i = StoreSettingsRepo._();
+
+  Map<String, dynamic>? info;
+  bool loading = false;
+  bool error = false;
+
+  String? get supportPhone => AccountRepo.i.supportWhatsApp;
+
+  void reset() {
+    info = null;
+    loading = false;
+    error = false;
+    notifyListeners();
   }
 
-  Future<void> load() => _store.loadStore();
-  Future<void> loadAccount() => _account.load(quiet: true);
-  Future<void> fillFields(Map<String, String> patch) => _store.fillStoreFields(patch);
+  Future<void> load({bool quiet = false}) async {
+    if (!quiet) {
+      loading = true;
+      error = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/store');
+      info = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
+      error = false;
+    } catch (e) {
+      failApi(e);
+      error = true;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// تعبئة خانة فاضية بس (اسم/تليفون/عنوان). أى خانة مليانة السيرفر بيرفض
+  /// تعديلها، فالشاشة مابتبعتش غير الناقص.
+  Future<void> fillFields(Map<String, String> patch) async {
+    final j = await MerchantApi.send('PATCH', 'merchant/store', body: patch);
+    info = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
+    notifyListeners();
+  }
+
+  /// رقم الدعم جوه شاشة الحساب؛ بنجيبه هنا كمان عشان زرار الواتساب.
+  Future<void> loadAccount() => AccountRepo.i.load(quiet: true);
 }

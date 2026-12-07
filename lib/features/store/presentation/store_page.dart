@@ -21,7 +21,7 @@ class StorePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => StoreSettingsCubit(StoreSettingsRepo())..start(),
+      create: (_) => StoreSettingsCubit(StoreSettingsRepo.i)..start(),
       child: const _StoreView(),
     );
   }

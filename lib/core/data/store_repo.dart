@@ -41,11 +41,6 @@ class StoreRepo extends ChangeNotifier {
   bool reportError = false;
   String reportFrom = 'week';
 
-  // ---------- المتجر ----------
-  Map<String, dynamic>? storeInfo;
-  bool storeLoading = false;
-  bool storeError = false;
-
   bool get merchantAvailable => MerchantApi.available;
 
   void reset() {
@@ -55,7 +50,6 @@ class StoreRepo extends ChangeNotifier {
     subscription = null;
     billing = null;
     report = null;
-    storeInfo = null;
     hasOlder = false;
     _oldest = null;
     ordersAt = null;
@@ -338,34 +332,6 @@ class StoreRepo extends ChangeNotifier {
   }
 
   // ===================== المناديب =====================
-
-  // ===================== إعدادات المتجر =====================
-  Future<void> loadStore({bool quiet = false}) async {
-    if (!quiet) {
-      storeLoading = true;
-      storeError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/store');
-      storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
-      storeError = false;
-    } catch (e) {
-      _fail(e);
-      storeError = true;
-    } finally {
-      storeLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// تعبئة خانة فاضية بس (اسم/تليفون/عنوان). أى خانة مليانة السيرفر بيرفض
-  /// تعديلها، فالشاشة مابتبعتش غير الناقص.
-  Future<void> fillStoreFields(Map<String, String> patch) async {
-    final j = await MerchantApi.send('PATCH', 'merchant/store', body: patch);
-    storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
-    notifyListeners();
-  }
 
   // ===================== تعديل المنيو =====================
   // كل عملية بتقرا المنيو من السيرفر بعدها، عشان الشاشة تعرض الحقيقة

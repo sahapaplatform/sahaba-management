@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/routes.dart';
-import '../../../core/data/store_repo.dart';
+import '../../store/domain/store_settings_repo.dart';
 import '../../../core/platform/route_url.dart';
 import 'shell_state.dart';
 
@@ -12,7 +12,7 @@ class ShellCubit extends Cubit<ShellState> {
     _store.addListener(_sync);
   }
 
-  final StoreRepo _store;
+  final StoreSettingsRepo _store;
 
   /// أول مرة: بنقرا الشاشة من العنوان، وإلا آخر شاشة في التاب، وإلا الأولى.
   void init() {
@@ -25,7 +25,7 @@ class ShellCubit extends Cubit<ShellState> {
     storePath(appRoutes[i].path);
     emit(state.copyWith(index: i));
     // بيانات المتجر بتحكم تبويب الإعلانات.
-    _store.loadStore(quiet: true);
+    _store.load(quiet: true);
     _sync();
   }
 
@@ -38,7 +38,7 @@ class ShellCubit extends Cubit<ShellState> {
 
   void _sync() {
     if (isClosed) return;
-    final info = _store.storeInfo;
+    final info = _store.info;
     final adsEnabled = info?['ads_enabled'] == true;
     // الإعلانات مقفولة للمتجر: التبويب بيتشال، والمسار نفسه كمان مابيفتحش.
     final offAds = info != null && !adsEnabled && appRoutes[state.index].path == 'ads';
