@@ -108,19 +108,29 @@ class _ReportsPageState extends State<ReportsPage> {
                         color: kWarn,
                       ),
                     ),
-                    SizedBox(
-                      width: w,
-                      child: StatCard(
-                        label: 'رسوم التوصيل',
-                        value: money(num.tryParse('${r['delivery_fees'] ?? 0}')),
-                        icon: Icons.delivery_dining_outlined,
-                        color: kMuted,
-                      ),
-                    ),
                   ],
                 );
               }),
               const SizedBox(height: 14),
+              // رسوم التوصيل لما سحابة هي اللي بتوصّل مش جزء من إيراد التاجر،
+              // فبتتقري في بلوك لوحدها مش مع أرقام المبيعات.
+              SectionCard(
+                title: 'رسوم التوصيل على سحابة',
+                icon: Icons.delivery_dining_outlined,
+                child: Row(children: [
+                  Text(money(num.tryParse('${r['delivery_fees'] ?? 0}')),
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800, color: kMuted)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'الطلبات اللي سحابة بتوصّلها — الرقم ده مش جزء من إيراداتك.',
+                      style: TextStyle(fontSize: 12.5, color: kMuted),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 12),
               SectionCard(
                 title: 'أكثر الأصناف مبيعًا',
                 icon: Icons.local_fire_department_outlined,
