@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/config.dart';
+import '../constants/api_errors.dart';
 import '../network/api.dart';
 import 'store_repo.dart';
 
@@ -84,15 +85,10 @@ class Session extends ChangeNotifier {
       StoreRepo.i.reset();
       return true;
     } on ApiError catch (e) {
-      error = switch (e.code) {
-        'INVALID_CODE' => 'الكود غلط، تأكد منه وجرّب تاني',
-        'STORE_DEACTIVATED' => 'المتجر موقوف حاليًا، كلّم الدعم',
-        'WRONG_APP_CODE' => 'الكود ده مش كود لوحة التاجر',
-        _ => 'مقدرناش نفعّل، جرّب تاني',
-      };
+      error = loginErrorText(e);
       return false;
     } catch (_) {
-      error = 'مفيش اتصال بالنت، جرّب تاني';
+      error = networkErrorText;
       return false;
     } finally {
       busy = false;

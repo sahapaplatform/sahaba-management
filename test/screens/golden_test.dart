@@ -3,7 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sahaba_merchant/app/app_repo.dart';
 import 'package:sahaba_merchant/app/theme.dart';
+import 'package:sahaba_merchant/core/data/session.dart';
 import 'package:sahaba_merchant/core/theme/app_colors.dart';
 import 'package:sahaba_merchant/features/ads/presentation/ads_page.dart';
 import 'package:sahaba_merchant/features/auth/presentation/login_page.dart';
@@ -63,7 +66,9 @@ Widget _inShell(Widget page, {int current = 1, Size size = const Size(1280, 900)
   );
 }
 
-Widget _plain(Widget page) => MaterialApp(
+Widget _plain(Widget page) => RepositoryProvider<AppRepo>(
+      create: (_) => AppRepo(Session.i),
+      child: MaterialApp(
       theme: testTheme(),
       locale: const Locale('ar', 'EG'),
       supportedLocales: const [Locale('ar', 'EG')],
@@ -71,7 +76,7 @@ Widget _plain(Widget page) => MaterialApp(
       builder: (c, child) =>
           Directionality(textDirection: TextDirection.rtl, child: child!),
       home: page,
-    );
+    ));
 
 Future<void> _pump(
   WidgetTester tester,
