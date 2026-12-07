@@ -56,6 +56,17 @@ class _DiscountsPageState extends State<DiscountsPage> {
     return parts.join(' • ');
   }
 
+  /// عنوان مقروء للخصم: العنوان اللى التاجر كتبه، ولو مفيش عنوان (أو جاى
+  /// null من السيرفر) بيتكوّن من نوع الخصم وقيمته — «خصم ٢٠%» أو «خصم ٥٠ ج.م».
+  /// عمر الشاشة ما بتعرض كلمة null.
+  String _title(Map<String, dynamic> d) {
+    final t = '${d['title'] ?? ''}'.trim();
+    if (t.isNotEmpty && t != 'null') return t;
+    final type = '${d['discount_type'] ?? ''}';
+    final v = num.tryParse('${d['discount_value']}') ?? 0;
+    return type == 'percentage' ? 'خصم ${_n(v)}%' : 'خصم ${money(v)}';
+  }
+
   Future<void> _toggle(Map<String, dynamic> d, bool v) async {
     try {
       await StoreRepo.i.updateDiscount('${d['id']}', {'is_active': v});
@@ -66,7 +77,7 @@ class _DiscountsPageState extends State<DiscountsPage> {
   }
 
   Future<void> _delete(Map<String, dynamic> d) async {
-    final ok = await confirm(context, 'مسح خصم «${d['title']}»؟',
+    final ok = await confirm(context, 'مسح خصم «${_title(d)}»؟',
         body: 'الخصم هيختفى من المنيو ومن تطبيق العميل على طول.', ok: 'مسح الخصم', danger: true);
     if (!ok) return;
     try {
@@ -131,19 +142,27 @@ class _DiscountsPageState extends State<DiscountsPage> {
         lastDate: DateTime(now.year + 3),
       );
       if (picked == null) return;
+      var clearedEnd = false;
       setSt(() {
         if (isStart) {
           starts = picked;
-          if (ends != null && ends!.isBefore(picked)) ends = null;
+          if (ends != null && ends!.isBefore(picked)) {
+            ends = null;
+            clearedEnd = true;
+          }
         } else {
           ends = picked;
         }
       });
+      // لو البداية بعد النهاية القديمة بنشيل النهاية ونقول للتاجر ليه.
+      if (clearedEnd && mounted) {
+        toast(context, 'تاريخ النهاية اتشال لأن البداية بعديه — اختار نهاية جديدة');
+      }
     }
 
     await showFormSheet(
       context,
-      title: isNew ? 'خصم جديد' : 'تعديل خصم «${d['title']}»',
+      title: isNew ? 'خصم جديد' : 'تعديل خصم «${_title(d)}»',
       saveLabel: isNew ? 'تشغيل الخصم' : 'حفظ',
       child: StatefulBuilder(builder: (ctx, setSt) {
         refresh = setSt;
@@ -406,7 +425,7 @@ class _DiscountsPageState extends State<DiscountsPage> {
                   Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      title: Text('${d['title']}',
+                      title: Text(_title(d),
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 4),

@@ -203,4 +203,65 @@ void main() {
     // الخصم من غير تاريخ نهاية بيتسجل null — بيتوقف من مفتاح الإيقاف
     expect(post.contains('"ends_at":null'), isTrue);
   });
+
+  testWidgets('خصم من غير عنوان بيظهر بعنوان مقروء مش null', (t) async {
+    srv.rows.add({
+      'id': 'd3',
+      'title': null,
+      'discount_type': 'percentage',
+      'discount_value': 25,
+      'is_active': true,
+      'funded_by': 'restaurant',
+    });
+    srv.rows.add({
+      'id': 'd4',
+      'title': '   ',
+      'discount_type': 'fixed_amount',
+      'discount_value': 50,
+      'is_active': true,
+      'funded_by': 'platform',
+      'min_order_amount': 200,
+    });
+    await _pump(t);
+
+    // ولا كلمة null فى الشاشة
+    expect(find.textContaining('null'), findsNothing);
+    // والعنوان بيتكوّن من نوع الخصم وقيمته
+    expect(find.text('خصم 25%'), findsWidgets);
+    expect(find.text('خصم 50 ج.م'), findsWidgets);
+
+    // ونفس العنوان بيتقال فى تأكيد المسح
+    await t.tap(find.byTooltip('مسح الخصم').at(2));
+    await t.pumpAndSettle();
+    expect(find.text('مسح خصم «خصم 25%»؟'), findsOneWidget);
+  });
+
+  testWidgets('تاريخ البداية بيروح على «من» والنهاية على «لحد»', (t) async {
+    final now = DateTime.now();
+    final iso =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    await _pump(t);
+    await t.tap(find.text('خصم جديد'));
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('من مفتوح'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('من مفتوح'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.byType(TextButton)).last);
+    await t.pumpAndSettle();
+
+    expect(find.text('من $iso'), findsOneWidget);
+    expect(find.text('لحد مفتوح'), findsOneWidget);
+
+    await t.ensureVisible(find.text('لحد مفتوح'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('لحد مفتوح'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(DatePickerDialog), matching: find.byType(TextButton)).last);
+    await t.pumpAndSettle();
+
+    expect(find.text('من $iso'), findsOneWidget);
+    expect(find.text('لحد $iso'), findsOneWidget);
+  });
 }
