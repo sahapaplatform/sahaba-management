@@ -1,36 +1,39 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/reports_repo.dart';
+import '../state/reports_cubit.dart';
+import '../state/reports_state.dart';
 
 /// التقارير: مبيعات الفترة، متوسط الفاتورة، أكثر الأصناف، والتوزيع بالساعة واليوم.
 /// كل الأرقام من السيرفر (دالة اللوحة) — مفيش حساب فى الواجهة.
-class ReportsPage extends StatefulWidget {
+class ReportsPage extends StatelessWidget {
   const ReportsPage({super.key});
+
   @override
-  State<ReportsPage> createState() => _ReportsPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => ReportsCubit(ReportsRepo())..start(),
+      child: const _ReportsView(),
+    );
+  }
 }
 
-class _ReportsPageState extends State<ReportsPage> {
-  final repo = StoreRepo.i;
-
-  @override
-  void initState() {
-    super.initState();
-    repo.loadReport(repo.reportFrom);
-  }
+class _ReportsView extends StatelessWidget {
+  const _ReportsView();
 
   static const _ranges = [('today', 'النهاردة'), ('week', 'آخر ٧ أيام'), ('month', 'الشهر ده')];
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final r = repo.report;
+    final cubit = context.read<ReportsCubit>();
+    return BlocBuilder<ReportsCubit, ReportsState>(
+      builder: (context, state) {
+        final r = state.report;
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
@@ -39,7 +42,7 @@ class _ReportsPageState extends State<ReportsPage> {
               sub: r == null ? '' : '${dateOf('${r['from']}')} → ${dateOf('${r['to']}')}',
               actions: [
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadReport(repo.reportFrom),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
@@ -52,8 +55,8 @@ class _ReportsPageState extends State<ReportsPage> {
                     padding: const EdgeInsets.only(left: 8),
                     child: ChoiceChip(
                       label: Text(x.$2),
-                      selected: repo.reportFrom == x.$1,
-                      onSelected: (_) => repo.loadReport(x.$1),
+                      selected: state.range == x.$1,
+                      onSelected: (_) => cubit.selectRange(x.$1),
                     ),
                   ),
               ],
@@ -69,10 +72,10 @@ class _ReportsPageState extends State<ReportsPage> {
                   sub: 'التقارير محتاجة خدمة اللوحة الجديدة، ولسه مش متنشرة',
                 ),
               )
-            else if (repo.reportLoading && r == null)
+            else if (state.loading && r == null)
               const Loader()
-            else if (repo.reportError && r == null)
-              ErrorBox(onRetry: () => repo.loadReport(repo.reportFrom))
+            else if (state.error && r == null)
+              ErrorBox(onRetry: cubit.refresh)
             else if (r != null) ...[
               LayoutBuilder(builder: (context, c) {
                 final cols = c.maxWidth > 900 ? 4 : (c.maxWidth > 560 ? 2 : 1);
@@ -108,19 +111,29 @@ class _ReportsPageState extends State<ReportsPage> {
                         color: kWarn,
                       ),
                     ),
-                    SizedBox(
-                      width: w,
-                      child: StatCard(
-                        label: 'رسوم التوصيل',
-                        value: money(num.tryParse('${r['delivery_fees'] ?? 0}')),
-                        icon: Icons.delivery_dining_outlined,
-                        color: kMuted,
-                      ),
-                    ),
                   ],
                 );
               }),
               const SizedBox(height: 14),
+              // رسوم التوصيل لما سحابة هي اللي بتوصّل مش جزء من إيراد التاجر،
+              // فبتتقري في بلوك لوحدها مش مع أرقام المبيعات.
+              SectionCard(
+                title: 'رسوم التوصيل على سحابة',
+                icon: Icons.delivery_dining_outlined,
+                child: Row(children: [
+                  Text(money(num.tryParse('${r['delivery_fees'] ?? 0}')),
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w800, color: kMuted)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'الطلبات اللي سحابة بتوصّلها — الرقم ده مش جزء من إيراداتك.',
+                      style: TextStyle(fontSize: 12.5, color: kMuted),
+                    ),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 12),
               SectionCard(
                 title: 'أكثر الأصناف مبيعًا',
                 icon: Icons.local_fire_department_outlined,

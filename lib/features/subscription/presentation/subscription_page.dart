@@ -1,28 +1,30 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/subscription_repo.dart';
+import '../state/subscription_cubit.dart';
+import '../state/subscription_state.dart';
 
 /// الاشتراك والفواتير: الباقة الحالية، استهلاك سقف الطلبات، والمستحق الشهرى
 /// بحركاته. الكروت دى ثابتة فى لوحة التاجر مهما كانت إعدادات الإخفاء — الإخفاء
 /// بيخص تطبيق العميل/الاستقبال بس (قرار أحمد 2026-12-07).
-class SubscriptionPage extends StatefulWidget {
+class SubscriptionPage extends StatelessWidget {
   const SubscriptionPage({super.key});
+
   @override
-  State<SubscriptionPage> createState() => _SubscriptionPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => SubscriptionCubit(SubscriptionRepo())..start(),
+      child: const _SubscriptionView(),
+    );
+  }
 }
 
-class _SubscriptionPageState extends State<SubscriptionPage> {
-  final repo = StoreRepo.i;
-
-  @override
-  void initState() {
-    super.initState();
-    repo.loadAccounts();
-  }
+class _SubscriptionView extends StatelessWidget {
+  const _SubscriptionView();
 
   Color _subColor(SubState st) {
     switch (st.phase) {
@@ -44,11 +46,11 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final s = repo.subscription;
-        final b = repo.billing;
+    final cubit = context.read<SubscriptionCubit>();
+    return BlocBuilder<SubscriptionCubit, SubscriptionUiState>(
+      builder: (context, state) {
+        final s = state.subscription;
+        final b = state.billing;
         final st = subStateOf(s);
         final c = _subColor(st);
 
@@ -60,16 +62,16 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               sub: 'الباقة والمستحق الشهرى',
               actions: [
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadAccounts(),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
               ],
             ),
-            if (repo.accountsLoading && s == null && b == null)
+            if (state.loading && s == null && b == null)
               const Loader()
-            else if (repo.accountsError && s == null)
-              ErrorBox(onRetry: repo.loadAccounts)
+            else if (state.error && s == null)
+              ErrorBox(onRetry: cubit.refresh)
             else ...[
               SectionCard(
                 title: 'الباقة الحالية',
@@ -149,6 +151,12 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       MapEntry('تسويات', sum(['settlement'])),
     ].where((e) => e.value != 0).toList();
 
+    // المديونية وفترة السماح: أرقام السيرفر زي ما هي، مفيش أي حساب هنا.
+    final overLimit = b['debt_over_limit'] == true;
+    final debt = n(b['debt']);
+    final debtLimit = n(b['debt_limit']);
+    final graceDays = n(b['grace_days_left']);
+
     String dir(num v) => v > 0 ? 'عليك لسحابة' : v < 0 ? 'ليك عند سحابة' : 'الحساب متصفي';
     Color dirColor(num v) => v > 0 ? kDanger : v < 0 ? kBrand : kMuted;
 
@@ -176,6 +184,45 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                         fontSize: 23, fontWeight: FontWeight.w800, color: dirColor(balance))),
             ]),
           ),
+          if (overLimit) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: kDanger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.warning_amber_rounded, size: 17, color: kDanger),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text('الطلبات الجديدة بتترفض لحد ما تسدد.',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w800, color: kDanger)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                // الحد ممكن يرجع null من السيرفر — بنعرض الدين لوحده بدل «من null».
+                Text(
+                    b['debt_limit'] == null
+                        ? 'المديونية ${money(debt)}'
+                        : 'المديونية ${money(debt)} من ${money(debtLimit)}',
+                    style: const TextStyle(fontSize: 12.5, color: kInk, height: 1.6)),
+              ]),
+            ),
+          ],
+          if (graceDays > 0) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.schedule, size: 16, color: kWarn),
+              const SizedBox(width: 6),
+              Text('فاضل ${formatDaysAr(graceDays.toInt())} في فترة السماح',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: kWarn)),
+            ]),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(

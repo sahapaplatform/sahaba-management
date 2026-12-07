@@ -29,17 +29,7 @@ class StoreRepo extends ChangeNotifier {
   bool menuLoading = false;
   bool menuError = false;
 
-  // ---------- المواعيد ----------
-  List<Map<String, dynamic>> hours = [];
-  bool hoursLoading = false;
-  bool hoursError = false;
-
-  // ---------- المحظورين ----------
-  List<Map<String, dynamic>> blocked = [];
-  bool blockedLoading = false;
-  bool blockedError = false;
-
-  // ---------- الحسابات ----------
+  // ---------- الاشتراك والفواتير ----------
   Map<String, dynamic>? subscription;
   Map<String, dynamic>? billing;
   bool accountsLoading = false;
@@ -51,29 +41,15 @@ class StoreRepo extends ChangeNotifier {
   bool reportError = false;
   String reportFrom = 'week';
 
-  // ---------- المتجر ----------
-  Map<String, dynamic>? storeInfo;
-  bool storeLoading = false;
-  bool storeError = false;
-
-  // ---------- الإعلانات ----------
-  Map<String, dynamic>? ads;
-  bool adsLoading = false;
-  bool adsError = false;
-
   bool get merchantAvailable => MerchantApi.available;
 
   void reset() {
     orders = [];
     menu = [];
     items = [];
-    hours = [];
-    blocked = [];
     subscription = null;
     billing = null;
     report = null;
-    storeInfo = null;
-    ads = null;
     hasOlder = false;
     _oldest = null;
     ordersAt = null;
@@ -83,11 +59,9 @@ class StoreRepo extends ChangeNotifier {
   /// أى 401 معناه الجلسة انتهت — الشاشات بتقرا الفلاج ده وتطلع لشاشة الدخول.
   void _fail(Object e) {
     if (e is ApiError && e.isAuth) {
-      onExpired?.call();
+      (onExpired ?? Api.onAuthExpired)?.call();
     }
   }
-
-  Map<String, dynamic>? _account;
 
   VoidCallback? onExpired;
 
@@ -293,71 +267,9 @@ class StoreRepo extends ChangeNotifier {
     await loadDiscounts(quiet: true);
   }
 
-  // ===================== المواعيد =====================
-
-  Future<void> loadHours({bool quiet = false}) async {
-    if (!quiet) {
-      hoursLoading = true;
-      hoursError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/hours');
-      hours = ((j['hours'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      hoursError = false;
-    } catch (e) {
-      _fail(e);
-      hoursError = true;
-    } finally {
-      hoursLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> saveHours(List<Map<String, dynamic>> list) async {
-    await MerchantApi.send('PUT', 'merchant/hours', body: {'hours': list});
-    hours = list;
-    notifyListeners();
-  }
-
-  // ===================== المحظورين =====================
-
-  Future<void> loadBlocked({bool quiet = false}) async {
-    if (!quiet) {
-      blockedLoading = true;
-      blockedError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/blocked-phones');
-      blocked = ((j['items'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      blockedError = false;
-    } catch (e) {
-      _fail(e);
-      blockedError = true;
-    } finally {
-      blockedLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> blockPhone(String phone, {String? note}) async {
-    await MerchantApi.send('POST', 'merchant/blocked-phones',
-        body: {'phone': phone, if (note != null && note.isNotEmpty) 'note': note});
-    await loadBlocked(quiet: true);
-  }
-
-  Future<void> unblockPhone(String id) async {
-    await MerchantApi.send('DELETE', 'merchant/blocked-phones/$id');
-    blocked = blocked.where((e) => '${e['id']}' != id).toList();
-    notifyListeners();
-  }
-
   // ===================== الاشتراك والحسابات =====================
+
+  Map<String, dynamic>? _account;
 
   Future<void> loadAccounts({bool quiet = false}) async {
     if (!quiet) {
@@ -387,6 +299,11 @@ class StoreRepo extends ChangeNotifier {
         'month_total': acc['month_total'],
         'due': acc['due'],
         'expired': acc['expired'],
+        // أرقام المديونية من نفس الرد — السيرفر هو اللي بيحسبها.
+        'debt': acc['debt'],
+        'debt_limit': acc['debt_limit'],
+        'debt_over_limit': acc['debt_over_limit'],
+        'grace_days_left': acc['grace_days_left'],
       };
     } catch (_) {}
     accountsLoading = false;
@@ -416,87 +333,6 @@ class StoreRepo extends ChangeNotifier {
 
   // ===================== المناديب =====================
 
-  // ===================== حالة الحساب =====================
-  Map<String, dynamic>? account;
-  bool accountLoading = false;
-
-  bool get accountExpired => account?['expired'] == true;
-  bool get accountDue => account?['due'] == true;
-  bool get accountBlocked => accountExpired || accountDue;
-  bool get canRequestAds => account?['can_request_ads'] != false;
-  String? get supportWhatsApp {
-    final v = '${account?['support_whatsapp'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
-    return v.isEmpty ? null : v;
-  }
-
-  /// حالة الاشتراك والمستحقات: قراءة بس، ولو النداء فشل الشاشات بتفضل شغالة.
-  Future<void> loadAccount({bool quiet = false}) async {
-    if (!quiet) {
-      accountLoading = true;
-      notifyListeners();
-    }
-    try {
-      account = await MerchantApi.get('merchant/account');
-    } catch (_) {
-      // مش حاجز: الشاشة بتشتغل من غير الشريط.
-    } finally {
-      accountLoading = false;
-      notifyListeners();
-    }
-  }
-
-  // ===================== إعدادات المتجر =====================
-  Future<void> loadStore({bool quiet = false}) async {
-    if (!quiet) {
-      storeLoading = true;
-      storeError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/store');
-      storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
-      storeError = false;
-    } catch (e) {
-      _fail(e);
-      storeError = true;
-    } finally {
-      storeLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// تعبئة خانة فاضية بس (اسم/تليفون/عنوان). أى خانة مليانة السيرفر بيرفض
-  /// تعديلها، فالشاشة مابتبعتش غير الناقص.
-  Future<void> fillStoreFields(Map<String, String> patch) async {
-    final j = await MerchantApi.send('PATCH', 'merchant/store', body: patch);
-    storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
-    notifyListeners();
-  }
-
-  // ===================== الإعلانات =====================
-
-  Future<void> loadAds({bool quiet = false}) async {
-    if (!quiet) {
-      adsLoading = true;
-      adsError = false;
-      notifyListeners();
-    }
-    try {
-      ads = await MerchantApi.get('merchant/ads');
-      adsError = false;
-    } catch (e) {
-      _fail(e);
-      adsError = true;
-    } finally {
-      adsLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> requestAd(Map<String, dynamic> body) async {
-    await MerchantApi.send('POST', 'merchant/ads/request', body: body);
-    await loadAds(quiet: true);
-  }
   // ===================== تعديل المنيو =====================
   // كل عملية بتقرا المنيو من السيرفر بعدها، عشان الشاشة تعرض الحقيقة
   // مش نسخة محلية ممكن تختلف عن الباقى.

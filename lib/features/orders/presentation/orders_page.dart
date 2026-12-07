@@ -1,33 +1,40 @@
-import 'dart:async';
-
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_strings.dart';
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/orders_repo.dart';
+import '../state/orders_cubit.dart';
+import '../state/orders_state.dart';
 import 'order_actions.dart';
 import 'order_details.dart';
 
 /// الطلبات: تابات بالحالة، بحث برقم الطلب/العميل/التليفون، وتاريخ كامل
 /// (بنحمّل الأقدم لما تنزل لآخر القايمة).
-class OrdersPage extends StatefulWidget {
+class OrdersPage extends StatelessWidget {
   const OrdersPage({super.key});
+
   @override
-  State<OrdersPage> createState() => _OrdersPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => OrdersCubit(OrdersRepo())..start(),
+      child: const _OrdersView(),
+    );
+  }
 }
 
-class _OrdersPageState extends State<OrdersPage> {
-  final repo = StoreRepo.i;
+class _OrdersView extends StatefulWidget {
+  const _OrdersView();
+
+  @override
+  State<_OrdersView> createState() => _OrdersViewState();
+}
+
+class _OrdersViewState extends State<_OrdersView> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
-  Timer? _poll;
-
-  String _tab = 'all';
-  String _q = '';
-  List<Map<String, dynamic>>? _remote;
-  bool _searching = false;
 
   static const _tabs = [
     ('all', 'الكل'),
@@ -41,17 +48,11 @@ class _OrdersPageState extends State<OrdersPage> {
   @override
   void initState() {
     super.initState();
-    repo.loadOrders();
     _scroll.addListener(_maybeLoadOlder);
-    // تحديث هادىء كل ٢٠ ثانية: الطلب الجديد يبان من غير ما الشاشة تتحرك.
-    _poll = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted) repo.loadOrders(quiet: true);
-    });
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
@@ -60,57 +61,16 @@ class _OrdersPageState extends State<OrdersPage> {
   void _maybeLoadOlder() {
     if (!_scroll.hasClients) return;
     if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 240) {
-      repo.loadOlderOrders();
-    }
-  }
-
-  bool _inTab(String st) => switch (_tab) {
-        'all' => true,
-        'new' => st == 'new',
-        'active' => st == 'confirmed' || st == 'preparing' || st == 'out_for_delivery',
-        'ready' => st == 'ready',
-        'done' => st == 'delivered',
-        'cancelled' => st == 'cancelled',
-        _ => true,
-      };
-
-  List<Map<String, dynamic>> get _list {
-    final base = _remote ?? repo.orders;
-    final q = _q.trim();
-    return base.where((o) {
-      if (!_inTab('${o['status']}')) return false;
-      if (q.isEmpty) return true;
-      final hay = '${o['order_number']} ${o['customer_name']} ${o['customer_phone']}'.toLowerCase();
-      return hay.contains(q.toLowerCase());
-    }).toList();
-  }
-
-  Future<void> _onSearch(String v) async {
-    setState(() => _q = v);
-    if (v.trim().isEmpty) {
-      setState(() => _remote = null);
-      return;
-    }
-    // البحث بيدور فى كل تاريخ المتجر لو الدالة الإضافية متاحة، وإلا بيدور
-    // فى الطلبات المحمّلة (آخر ٢٠٠) — والواجهة بتقول المستخدم النطاق.
-    if (!repo.merchantAvailable) return;
-    setState(() => _searching = true);
-    try {
-      final r = await repo.searchOrders(v);
-      if (mounted) setState(() => _remote = r);
-    } catch (_) {
-      if (mounted) setState(() => _remote = null);
-    } finally {
-      if (mounted) setState(() => _searching = false);
+      context.read<OrdersCubit>().loadOlder();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final list = _list;
+    final cubit = context.read<OrdersCubit>();
+    return BlocBuilder<OrdersCubit, OrdersState>(
+      builder: (context, state) {
+        final list = cubit.visible;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -118,12 +78,12 @@ class _OrdersPageState extends State<OrdersPage> {
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
               child: PageHeader(
                 title: 'الطلبات',
-                sub: repo.ordersAt == null
+                sub: state.lastLoadedAt == null
                     ? 'آخر تحديث…'
-                    : 'آخر تحديث ${timeOf(repo.ordersAt!.toIso8601String())}',
+                    : 'آخر تحديث ${timeOf(state.lastLoadedAt!.toIso8601String())}',
                 actions: [
                   OutlinedButton.icon(
-                    onPressed: () => repo.loadOrders(),
+                    onPressed: cubit.refresh,
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('تحديث'),
                   ),
@@ -138,7 +98,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     child: SearchField(
                       controller: _search,
                       hint: 'ابحث برقم الطلب أو اسم العميل أو التليفون',
-                      onChanged: _onSearch,
+                      onChanged: cubit.search,
                     ),
                   ),
                 ],
@@ -155,11 +115,8 @@ class _OrdersPageState extends State<OrdersPage> {
                       padding: const EdgeInsets.only(left: 8),
                       child: ChoiceChip(
                         label: Text(t.$2),
-                        selected: _tab == t.$1,
-                        onSelected: (_) => setState(() {
-                          _tab = t.$1;
-                          _remote = null;
-                        }),
+                        selected: state.tab == t.$1,
+                        onSelected: (_) => cubit.selectTab(t.$1),
                       ),
                     ),
                 ],
@@ -167,12 +124,12 @@ class _OrdersPageState extends State<OrdersPage> {
             ),
             const SizedBox(height: 8),
             Expanded(
-              child: _searching
+              child: state.searching
                   ? const Loader()
-                  : repo.ordersLoading && repo.orders.isEmpty
+                  : state.loading && state.orders.isEmpty
                       ? const Loader()
-                      : repo.ordersError && repo.orders.isEmpty
-                          ? ErrorBox(onRetry: repo.loadOrders)
+                      : state.error && state.orders.isEmpty
+                          ? ErrorBox(onRetry: cubit.refresh)
                           : list.isEmpty
                               ? const EmptyState(
                                   icon: Icons.receipt_long_outlined,
@@ -182,7 +139,7 @@ class _OrdersPageState extends State<OrdersPage> {
                               : ListView.separated(
                                   controller: _scroll,
                                   padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
-                                  itemCount: list.length + (repo.loadingOlder ? 1 : 0),
+                                  itemCount: list.length + (state.loadingOlder ? 1 : 0),
                                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                                   itemBuilder: (context, i) {
                                     if (i >= list.length) return const Loader();

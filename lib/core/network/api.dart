@@ -30,6 +30,10 @@ class Api {
 
   static String? token;
 
+  /// هوك واحد لانتهاء الجلسة: أى ريبو شاف 401 بينده عليه، والتطبيق بيرجع
+  /// لشاشة الدخول. بيتظبط مرة واحدة فى main.
+  static void Function()? onAuthExpired;
+
   // عميل واحد مشترك: الاتصالات بتفضل مفتوحة (keep-alive).
   // قابل للتبديل من الاختبارات (MockClient) عشان الشاشات تتختبر بنداءات حقيقية الشكل.
   static http.Client _c = http.Client();
@@ -97,7 +101,8 @@ class Api {
       Map<String, String>? query,
       bool auth = true,
       bool retried = false,
-      String? base}) async {
+      String? base,
+      Duration timeout = const Duration(seconds: 30)}) async {
     final uri = _u(path, query, base);
     final headers = <String, String>{'content-type': 'application/json'};
     if (auth && token != null) headers['authorization'] = 'Bearer $token';
@@ -112,11 +117,16 @@ class Api {
           _ => throw ArgumentError(method),
         };
 
-    final r = await send().timeout(const Duration(seconds: 30));
+    final r = await send().timeout(timeout);
     final j = _decode(r);
     if (r.statusCode == 401 && auth && !retried && await _refresh()) {
       return call(method, path,
-          body: body, query: query, auth: auth, retried: true, base: base);
+          body: body,
+          query: query,
+          auth: auth,
+          retried: true,
+          base: base,
+          timeout: timeout);
     }
     if (r.statusCode >= 400) {
       final code = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';

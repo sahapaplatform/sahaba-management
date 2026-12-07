@@ -19,6 +19,10 @@ class Config {
   /// منطقة الدالة: بنثبّتها جانب قاعدة البيانات عشان زمن الاستعلام يبقى واحد.
   static const functionRegion = 'eu-west-1';
 
+  /// مهلة مسار الإقلاع: أول بيانات بتيجي من هنا (إعدادات المتجر وحساب المتجر).
+  /// 12 ثانية عشان أى شبكة معلّقة تبقى رسالة خطأ سريعة مش شاشة مجمّدة.
+  static const bootTimeout = Duration(seconds: 12);
+
   /// مفاتيح تخزين المتصفح.
   static const tokenKey = 'sahaba.merchant.token';
   static const storeKey = 'sahaba.merchant.store';

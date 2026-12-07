@@ -1,11 +1,13 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../../../core/data/store_repo.dart';
 import '../../../core/network/api.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/ads_repo.dart';
+import '../state/ads_cubit.dart';
+import '../state/ads_state.dart';
 import '../../../core/widgets/feedback.dart';
 
 /// رسالة عربية واضحة لكل خطأ بيرجع من POST merchant/ads/request.
@@ -47,23 +49,24 @@ String adsRequestError(Object e) {
 
 /// الإعلانات: التاجر بيطلب إعلان من لوحته، والمنصة بتوافق من اللوحة الأم.
 /// الدفع برة النظام (تحويل/كاش) — مفيش أى فلوس بتتحرك جوه اللوحة.
-class AdsPage extends StatefulWidget {
+class AdsPage extends StatelessWidget {
   const AdsPage({super.key});
+
   @override
-  State<AdsPage> createState() => _AdsPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => AdsCubit(AdsRepo.i)..start(),
+      child: const _AdsView(),
+    );
+  }
 }
 
-class _AdsPageState extends State<AdsPage> {
-  final repo = StoreRepo.i;
+class _AdsView extends StatelessWidget {
+  const _AdsView();
 
-  @override
-  void initState() {
-    super.initState();
-    repo.loadAds();
-  }
-
-  Future<void> _request() async {
-    final data = repo.ads ?? {};
+  Future<void> _request(BuildContext context) async {
+    final cubit = context.read<AdsCubit>();
+    final data = cubit.state.ads ?? {};
     final cats = ((data['categories'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -142,7 +145,7 @@ class _AdsPageState extends State<AdsPage> {
           return false;
         }
         try {
-          await repo.requestAd({
+          await cubit.request({
             'category_id': catId == allKey ? null : catId,
             'days': d,
             if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
@@ -159,10 +162,10 @@ class _AdsPageState extends State<AdsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final d = repo.ads ?? {};
+    final cubit = context.read<AdsCubit>();
+    return BlocBuilder<AdsCubit, AdsState>(
+      builder: (context, state) {
+        final d = state.ads ?? {};
         final campaigns = ((d['campaigns'] as List?) ?? const []);
         final requests = ((d['requests'] as List?) ?? const []);
         final balance = num.tryParse('${d['balance'] ?? 0}') ?? 0;
@@ -176,11 +179,11 @@ class _AdsPageState extends State<AdsPage> {
               actions: [
                 if (MerchantApi.available)
                   Tooltip(
-                    message: repo.canRequestAds
+                    message: state.canRequest
                         ? ''
                         : 'الحساب موقوف مؤقتًا — سدّد المستحقات الأول',
                     child: FilledButton.icon(
-                      onPressed: repo.canRequestAds ? _request : null,
+                      onPressed: state.canRequest ? () => _request(context) : null,
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('طلب إعلان'),
                     ),
@@ -197,10 +200,10 @@ class _AdsPageState extends State<AdsPage> {
                   sub: 'طلبات الإعلانات محتاجة خدمة اللوحة الجديدة، ولسه مش متنشرة',
                 ),
               )
-            else if (repo.adsLoading && repo.ads == null)
+            else if (state.loading && state.ads == null)
               const Loader()
-            else if (repo.adsError && repo.ads == null)
-              ErrorBox(onRetry: repo.loadAds)
+            else if (state.error && state.ads == null)
+              ErrorBox(onRetry: cubit.refresh)
             else ...[
               SectionCard(
                 title: 'الحملات',
@@ -350,7 +353,7 @@ class _RequestRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${r['category_id'] == null ? 'كل التصنيفات' : (r['category_name'] ?? '—')} • ${r['days'] ?? 0} يوم',
+              Text('${r['category_id'] == null ? 'كل التصنيفات' : (r['category_name'] ?? '—')} • ${formatDaysAr(num.tryParse('${r['days'] ?? 0}')?.toInt() ?? 0)}',
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
               Text('${dateOf('${r['created_at']}')}',

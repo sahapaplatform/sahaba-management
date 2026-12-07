@@ -42,6 +42,15 @@ String _unit(int n, String one, String two, String many) {
   return '$n $one';
 }
 
+/// عدد الأيام بالعربي الصح: يوم، يومين، 3 أيام، 15 يوم.
+/// نفس القاعدة المستخدمة في أي مكان بيعرض عدد أيام.
+String formatDaysAr(int n) {
+  if (n == 1) return 'يوم';
+  if (n == 2) return 'يومين';
+  if (n <= 10) return '$n أيام';
+  return '$n يوم';
+}
+
 /// عدد الأصناف بالعربي الصح: صنف واحد، صنفين، 3 أصناف، 15 صنف.
 String itemsCount(int n) {
   if (n == 1) return 'صنف واحد';

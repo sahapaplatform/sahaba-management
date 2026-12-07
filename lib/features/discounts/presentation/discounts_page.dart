@@ -1,29 +1,31 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
 import '../../../core/network/api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/discounts_repo.dart';
+import '../state/discounts_cubit.dart';
+import '../state/discounts_state.dart';
 
 /// الخصومات: التاجر بيعمل خصم على منيوه (نسبة أو مبلغ)، وبيسرى على طول من
 /// غير موافقة المنصة — والمنصة بتشوفه فى شاشة الخصومات وتقدر توقفه. السجل
 /// بيتكتب باسم merchant_dashboard والمصدر بيتسجّل مع المتجر ورقم صاحبه.
-class DiscountsPage extends StatefulWidget {
+class DiscountsPage extends StatelessWidget {
   const DiscountsPage({super.key});
+
   @override
-  State<DiscountsPage> createState() => _DiscountsPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => DiscountsCubit(DiscountsRepo())..start(),
+      child: const _DiscountsView(),
+    );
+  }
 }
 
-class _DiscountsPageState extends State<DiscountsPage> {
-  @override
-  void initState() {
-    super.initState();
-    final r = StoreRepo.i;
-    if (r.discounts.isEmpty && !r.discountsLoading) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => r.loadDiscounts());
-    }
-  }
+class _DiscountsView extends StatelessWidget {
+  const _DiscountsView();
 
   /// رقم بصيغة قصيرة: ٢٠ مش ٢٠.٠
   String _n(num v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
@@ -73,32 +75,33 @@ class _DiscountsPageState extends State<DiscountsPage> {
   /// عمر الشاشة ما بتعرض كلمة null.
   String _title(Map<String, dynamic> d) => _ownTitle(d) ?? _head(d);
 
-  Future<void> _toggle(Map<String, dynamic> d, bool v) async {
+  Future<void> _toggle(BuildContext context, Map<String, dynamic> d, bool v) async {
     try {
-      await StoreRepo.i.updateDiscount('${d['id']}', {'is_active': v});
-      if (mounted) toast(context, v ? 'الخصم شغال' : 'الخصم وقف');
+      await context.read<DiscountsCubit>().setActive('${d['id']}', v);
+      if (context.mounted) toast(context, v ? 'الخصم شغال' : 'الخصم وقف');
     } catch (e) {
-      if (mounted) toast(context, _err(e), error: true);
+      if (context.mounted) toast(context, _err(e), error: true);
     }
   }
 
-  Future<void> _delete(Map<String, dynamic> d) async {
+  Future<void> _delete(BuildContext context, Map<String, dynamic> d) async {
+    final cubit = context.read<DiscountsCubit>();
     final ok = await confirm(context, 'مسح خصم «${_title(d)}»؟',
         body: 'الخصم هيختفى من المنيو ومن تطبيق العميل على طول.', ok: 'مسح الخصم', danger: true);
     if (!ok) return;
     try {
-      await StoreRepo.i.deleteDiscount('${d['id']}');
-      if (mounted) toast(context, 'اتمسح الخصم');
+      await cubit.delete('${d['id']}');
+      if (context.mounted) toast(context, 'اتمسح الخصم');
     } catch (e) {
-      if (mounted) toast(context, _err(e), error: true);
+      if (context.mounted) toast(context, _err(e), error: true);
     }
   }
 
   /// كل أصناف المتجر من آخر منيو محمّل، ومعاها اسم القسم عشان التاجر يعرف
   /// الصنف من فين.
-  List<Map<String, dynamic>> _allItems() {
+  List<Map<String, dynamic>> _allItems(BuildContext context) {
     final out = <Map<String, dynamic>>[];
-    for (final c in StoreRepo.i.menu) {
+    for (final c in context.read<DiscountsCubit>().menuCategories) {
       for (final i in ((c['items'] as List?) ?? const [])) {
         final m = Map<String, dynamic>.from(i as Map);
         m['_cat'] = '${c['name'] ?? ''}';
@@ -115,11 +118,9 @@ class _DiscountsPageState extends State<DiscountsPage> {
   String? _isoStart(DateTime? t) => t == null ? null : DateTime(t.year, t.month, t.day).toUtc().toIso8601String();
   String? _isoEnd(DateTime? t) => t == null ? null : DateTime(t.year, t.month, t.day, 23, 59, 59).toUtc().toIso8601String();
 
-  Future<void> _sheet([Map<String, dynamic>? d]) async {
+  Future<void> _sheet(BuildContext context, [Map<String, dynamic>? d]) async {
     final isNew = d == null;
-    if (StoreRepo.i.menu.isEmpty && !StoreRepo.i.menuLoading) {
-      StoreRepo.i.loadMenu(quiet: true);
-    }
+    context.read<DiscountsCubit>().ensureMenu();
     final title = TextEditingController(text: '${d?['title'] ?? ''}');
     final value = TextEditingController(
         text: d == null ? '' : _n(num.tryParse('${d['discount_value']}') ?? 0));
@@ -161,7 +162,7 @@ class _DiscountsPageState extends State<DiscountsPage> {
         }
       });
       // لو البداية بعد النهاية القديمة بنشيل النهاية ونقول للتاجر ليه.
-      if (clearedEnd && mounted) {
+      if (clearedEnd && context.mounted) {
         toast(context, 'تاريخ النهاية اتشال لأن البداية بعديه — اختار نهاية جديدة');
       }
     }
@@ -172,7 +173,7 @@ class _DiscountsPageState extends State<DiscountsPage> {
       saveLabel: isNew ? 'تشغيل الخصم' : 'حفظ',
       child: StatefulBuilder(builder: (ctx, setSt) {
         refresh = setSt;
-        final items = _allItems();
+        final items = _allItems(context);
         final q = search.text.trim();
         final shown = q.isEmpty
             ? items
@@ -365,12 +366,13 @@ class _DiscountsPageState extends State<DiscountsPage> {
           'ends_at': _isoEnd(ends),
         };
         try {
+          final cubit = context.read<DiscountsCubit>();
           if (isNew) {
-            await StoreRepo.i.createDiscount(body);
+            await cubit.create(body);
           } else {
-            await StoreRepo.i.updateDiscount('${d['id']}', body);
+            await cubit.update('${d['id']}', body);
           }
-          if (mounted) toast(context, isNew ? 'الخصم شغال على المنيو' : 'اتحفظ الخصم');
+          if (context.mounted) toast(context, isNew ? 'الخصم شغال على المنيو' : 'اتحفظ الخصم');
           return true;
         } catch (e) {
           err = _err(e);
@@ -383,13 +385,12 @@ class _DiscountsPageState extends State<DiscountsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = StoreRepo.i;
-    return ListenableBuilder(
-      listenable: repo,
-      builder: (context, _) {
-        final list = repo.discounts;
+    final cubit = context.read<DiscountsCubit>();
+    return BlocBuilder<DiscountsCubit, DiscountsState>(
+      builder: (context, state) {
+        final list = state.discounts;
         return RefreshIndicator(
-          onRefresh: () => repo.loadDiscounts(),
+          onRefresh: () async => cubit.refresh(),
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 90),
             children: [
@@ -399,21 +400,21 @@ class _DiscountsPageState extends State<DiscountsPage> {
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kInk)),
                 ),
                 FilledButton.icon(
-                  onPressed: () => _sheet(),
+                  onPressed: () => _sheet(context),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('خصم جديد'),
                 ),
               ]),
               const SizedBox(height: 10),
-              if (repo.discountsError)
+              if (state.error)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Column(children: [
                     const Text('مقدرناش نحمّل الخصومات', style: TextStyle(color: kDanger)),
-                    TextButton(onPressed: () => repo.loadDiscounts(), child: const Text('حاول تانى')),
+                    TextButton(onPressed: cubit.refresh, child: const Text('حاول تانى')),
                   ]),
                 )
-              else if (repo.discountsLoading && list.isEmpty)
+              else if (state.loading && list.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 30),
                   child: Center(child: CircularProgressIndicator()),
@@ -443,15 +444,15 @@ class _DiscountsPageState extends State<DiscountsPage> {
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         Switch(
                           value: d['is_active'] == true,
-                          onChanged: (v) => _toggle(d, v),
+                          onChanged: (v) => _toggle(context, d, v),
                         ),
                         IconButton(
                           tooltip: 'مسح الخصم',
-                          onPressed: () => _delete(d),
+                          onPressed: () => _delete(context, d),
                           icon: const Icon(Icons.delete_outline, size: 18),
                         ),
                       ]),
-                      onTap: () => _sheet(d),
+                      onTap: () => _sheet(context, d),
                     ),
                   ),
             ],

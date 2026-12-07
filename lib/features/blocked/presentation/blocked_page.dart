@@ -1,28 +1,32 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/blocked_repo.dart';
+import '../state/blocked_cubit.dart';
+import '../state/blocked_state.dart';
 
 /// المحظورين: أرقام ممنوعة من الطلب من المتجر ده بس.
-class BlockedPage extends StatefulWidget {
+class BlockedPage extends StatelessWidget {
   const BlockedPage({super.key});
+
   @override
-  State<BlockedPage> createState() => _BlockedPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => BlockedCubit(BlockedRepo.i)..start(),
+      child: const _BlockedView(),
+    );
+  }
 }
 
-class _BlockedPageState extends State<BlockedPage> {
-  final repo = StoreRepo.i;
+class _BlockedView extends StatelessWidget {
+  const _BlockedView();
 
-  @override
-  void initState() {
-    super.initState();
-    repo.loadBlocked();
-  }
-
-  Future<void> _add() async {
+  Future<void> _add(BuildContext context) async {
+    final cubit = context.read<BlockedCubit>();
     final phone = TextEditingController();
     final note = TextEditingController();
     String? err;
@@ -54,7 +58,7 @@ class _BlockedPageState extends State<BlockedPage> {
           return false;
         }
         try {
-          await repo.blockPhone(p, note: note.text.trim());
+          await cubit.block(p, note: note.text.trim());
           return true;
         } catch (_) {
           err = 'مقدرناش نحظر الرقم، جرّب تاني';
@@ -65,30 +69,43 @@ class _BlockedPageState extends State<BlockedPage> {
     );
   }
 
+  Future<void> _unblock(BuildContext context, Map<String, dynamic> b) async {
+    final cubit = context.read<BlockedCubit>();
+    final ok = await confirm(context, 'فك الحظر؟',
+        body: 'الرقم ${b['phone']} هيرجع يقدر يطلب من متجرك.', ok: 'فك الحظر');
+    if (!ok) return;
+    try {
+      await cubit.unblock('${b['id']}');
+      if (context.mounted) toast(context, 'الرقم اتفك حظره');
+    } catch (_) {
+      if (context.mounted) toast(context, 'مقدرناش نفك الحظر، جرّب تاني', error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
+    final cubit = context.read<BlockedCubit>();
+    return BlocBuilder<BlockedCubit, BlockedState>(
+      builder: (context, state) {
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
             PageHeader(
               title: 'المحظورين',
-              sub: '${repo.blocked.length} رقم محظور من الطلب',
+              sub: '${state.numbers.length} رقم محظور من الطلب',
               actions: [
                 FilledButton.icon(
-                  onPressed: _add,
+                  onPressed: () => _add(context),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('حظر رقم'),
                 ),
               ],
             ),
-            if (repo.blockedLoading && repo.blocked.isEmpty)
+            if (state.loading && state.numbers.isEmpty)
               const Loader()
-            else if (repo.blockedError && repo.blocked.isEmpty)
-              ErrorBox(onRetry: repo.loadBlocked)
-            else if (repo.blocked.isEmpty)
+            else if (state.error && state.numbers.isEmpty)
+              ErrorBox(onRetry: cubit.refresh)
+            else if (state.numbers.isEmpty)
               const EmptyState(
                 icon: Icons.block_outlined,
                 text: 'مفيش أرقام محظورة',
@@ -100,7 +117,7 @@ class _BlockedPageState extends State<BlockedPage> {
                 icon: Icons.block_outlined,
                 child: Column(
                   children: [
-                    for (final b in repo.blocked)
+                    for (final b in state.numbers)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(children: [
@@ -131,20 +148,7 @@ class _BlockedPageState extends State<BlockedPage> {
                           IconButton(
                             tooltip: 'فك الحظر',
                             icon: const Icon(Icons.delete_outline, size: 19, color: kMuted),
-                            onPressed: () async {
-                              final ok = await confirm(context, 'فك الحظر؟',
-                                  body: 'الرقم ${b['phone']} هيرجع يقدر يطلب من متجرك.',
-                                  ok: 'فك الحظر');
-                              if (!ok) return;
-                              try {
-                                await repo.unblockPhone('${b['id']}');
-                                if (context.mounted) toast(context, 'الرقم اتفك حظره');
-                              } catch (_) {
-                                if (context.mounted) {
-                                  toast(context, 'مقدرناش نفك الحظر، جرّب تاني', error: true);
-                                }
-                              }
-                            },
+                            onPressed: () => _unblock(context, b),
                           ),
                         ]),
                       ),
