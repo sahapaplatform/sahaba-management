@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/routes.dart';
 import 'sidebar.dart';
 import '../../../core/data/store_repo.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/theme/app_colors.dart';
 
 /// هيكل اللوحة: قايمة جانبية بالمجموعات + الشاشة الحالية.
@@ -178,7 +179,7 @@ class _AccountBanner extends StatelessWidget {
                 child: Text(
                   expired
                       ? 'اشتراك متجرك خلص. بياناتك كلها موجودة وبتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تجدد.'
-                      : 'عليك مستحقات ${balance.toStringAsFixed(0)} جنيه. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.',
+                      : 'عليك مستحقات ${money(balance)}. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.',
                   style: const TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFF7A4A00)),
                 ),
               ),
