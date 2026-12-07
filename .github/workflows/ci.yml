@@ -1,6 +1,9 @@
 name: CI
 # فحص سريع بس: تحليل الكود. مفيش اختبارات ولا SQL هنا — الباك اند مش على GitHub.
 on:
+  # dispatch يدوي: أحداث push/pull_request واقفة عند GitHub من ٢٠٢٦-١٢-٠٧ ٢٣:٤٠Z،
+  # فبنشغّل الفحص بالطلب المباشر على نفس الـsha.
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]

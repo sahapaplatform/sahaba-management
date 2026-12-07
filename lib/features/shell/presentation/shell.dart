@@ -136,9 +136,12 @@ class _AccountBanner extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  expired
-                      ? 'اشتراك متجرك خلص. بياناتك كلها موجودة وبتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تجدد.'
-                      : 'عليك مستحقات ${money(balance)}. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.',
+                  accountBannerText(
+                    expired: expired,
+                    balance: balance,
+                    canTakeOrders: account.canTakeOrders,
+                    debtOverLimit: account.debtOverLimit,
+                  ),
                   style: const TextStyle(fontSize: 12.5, height: 1.5, color: kBannerText),
                 ),
               ),
@@ -156,4 +159,27 @@ class _AccountBanner extends StatelessWidget {
       },
     );
   }
+}
+
+/// نص شريط المستحقات. حالة الطلبات بتتقرا من السيرفر (`can_take_orders`)،
+/// مش من `due` — ممكن يكون على المتجر مستحقات والطلبات شغالة.
+/// باج ٢٠٢٦-١٢-٠٨: البانر كان بيقول «مفيش طلبات جديدة» والسيرفر بيقول `can_take_orders: true`.
+String accountBannerText({
+  required bool expired,
+  required double balance,
+  required bool? canTakeOrders,
+  required bool debtOverLimit,
+}) {
+  final debt = debtOverLimit ? ' ووصلت حد المديونية.' : '';
+  if (expired) {
+    return 'اشتراك متجرك خلص. بياناتك كلها موجودة وبتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تجدد.$debt';
+  }
+  final amount = money(balance);
+  if (canTakeOrders == true) {
+    return 'عليك مستحقات $amount. الطلبات شغالة، والإعلانات متوقفة لحد السداد.$debt';
+  }
+  if (canTakeOrders == false) {
+    return 'عليك مستحقات $amount. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.$debt';
+  }
+  return 'عليك مستحقات $amount. بياناتك بتشوفها عادى، والإعلانات متوقفة لحد السداد.$debt';
 }

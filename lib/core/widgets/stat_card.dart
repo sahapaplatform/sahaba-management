@@ -11,6 +11,9 @@ class StatCard extends StatelessWidget {
   final Color? color;
   final String? sub;
   final String? tip;
+  /// سطور القيمة وحجم خطها — أسماء الباقات طويلة ومش المفروض تتقص.
+  final int valueMaxLines;
+  final double valueFontSize;
   const StatCard({
     super.key,
     required this.label,
@@ -19,6 +22,8 @@ class StatCard extends StatelessWidget {
     this.color,
     this.sub,
     this.tip,
+    this.valueMaxLines = 1,
+    this.valueFontSize = 20,
   });
 
   @override
@@ -53,9 +58,13 @@ class StatCard extends StatelessWidget {
           ]),
           const SizedBox(height: 10),
           Text(value,
-              maxLines: 1,
+              maxLines: valueMaxLines,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c)),
+              style: TextStyle(
+                  fontSize: valueFontSize,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  color: c)),
           if (sub != null) ...[
             const SizedBox(height: 2),
             Text(sub!, style: const TextStyle(fontSize: 12, color: kMuted)),
