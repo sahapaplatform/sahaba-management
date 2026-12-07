@@ -84,7 +84,11 @@ class _FormSheetState extends State<_FormSheet> {
                     icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 8),
-              widget.child,
+              // الفورم بيبقى قابل للسحب لو المحتوى طويل (صنف فيه أحجام وإضافات)
+              // بدل ما يتقص من تحت على الموبايل.
+              Flexible(
+                child: SingleChildScrollView(child: widget.child),
+              ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: busy

@@ -621,6 +621,41 @@ class StoreRepo extends ChangeNotifier {
     await loadAddons(quiet: true);
   }
 
+  // ===================== أحجام الصنف =====================
+  // الصنف اللى بيتباع بأحجام (وسط/كبير): كل حجم له سعر، والعميل بيشوف
+  // «يبدأ من» أرخص حجم. أى تعديل بيرجّع المنيو من السيرفر عشان الشاشة
+  // تعرض الأحجام الجديدة على طول.
+
+  Future<void> createVariant(String itemId, String name, num price) async {
+    await MerchantApi.send('POST', 'merchant/items/$itemId/variants',
+        body: {'name': name, 'price': price});
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> updateVariant(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/variants/$id', body: patch);
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> deleteVariant(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/variants/$id');
+    await loadMenu(quiet: true);
+  }
+
+  /// أحجام صنف من آخر منيو محمّل (بعد أى تعديل بيبقى محدّث).
+  List<Map<String, dynamic>> variantsOf(String itemId) {
+    for (final c in menu) {
+      for (final i in ((c['items'] as List?) ?? const [])) {
+        if ('${(i as Map)['id']}' == itemId) {
+          return (((i['variants'] as List?) ?? const []))
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        }
+      }
+    }
+    return const [];
+  }
+
   /// بيرفع صورة ويرجّع رابطها العام. الرفع نفسه بيروح على التخزين مباشرة
   /// برابط موقّع، فالصورة الكبيرة مابتعديش على الدالة.
   Future<String> uploadImage(String kind, String ext, List<int> bytes) async {
