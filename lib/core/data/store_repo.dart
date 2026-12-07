@@ -305,6 +305,11 @@ class StoreRepo extends ChangeNotifier {
         'month_total': acc['month_total'],
         'due': acc['due'],
         'expired': acc['expired'],
+        // أرقام المديونية من نفس الرد — السيرفر هو اللي بيحسبها.
+        'debt': acc['debt'],
+        'debt_limit': acc['debt_limit'],
+        'debt_over_limit': acc['debt_over_limit'],
+        'grace_days_left': acc['grace_days_left'],
       };
     } catch (_) {}
     accountsLoading = false;

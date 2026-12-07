@@ -59,6 +59,11 @@ class FakeServer {
         'balance': 0,
         'month_total': 0,
         'delivered_orders': 42,
+        // مديونية فوق الحد + فترة سماح: بتختبر تحذير شاشة الاشتراك.
+        'debt': 750,
+        'debt_limit': 500,
+        'debt_over_limit': true,
+        'grace_days_left': 4,
         'can_request_ads': true,
         'support_whatsapp': '201000000000',
         'subscription': {

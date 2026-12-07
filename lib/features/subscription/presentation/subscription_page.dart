@@ -151,6 +151,12 @@ class _SubscriptionView extends StatelessWidget {
       MapEntry('تسويات', sum(['settlement'])),
     ].where((e) => e.value != 0).toList();
 
+    // المديونية وفترة السماح: أرقام السيرفر زي ما هي، مفيش أي حساب هنا.
+    final overLimit = b['debt_over_limit'] == true;
+    final debt = n(b['debt']);
+    final debtLimit = n(b['debt_limit']);
+    final graceDays = n(b['grace_days_left']);
+
     String dir(num v) => v > 0 ? 'عليك لسحابة' : v < 0 ? 'ليك عند سحابة' : 'الحساب متصفي';
     Color dirColor(num v) => v > 0 ? kDanger : v < 0 ? kBrand : kMuted;
 
@@ -178,6 +184,41 @@ class _SubscriptionView extends StatelessWidget {
                         fontSize: 23, fontWeight: FontWeight.w800, color: dirColor(balance))),
             ]),
           ),
+          if (overLimit) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: kDanger.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.warning_amber_rounded, size: 17, color: kDanger),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text('الطلبات الجديدة بتترفض لحد ما تسدد.',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w800, color: kDanger)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text('المديونية ${money(debt)} من ${money(debtLimit)}',
+                    style: const TextStyle(fontSize: 12.5, color: kInk, height: 1.6)),
+              ]),
+            ),
+          ],
+          if (graceDays > 0) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.schedule, size: 16, color: kWarn),
+              const SizedBox(width: 6),
+              Text('فاضل ${graceDays.toInt()} يوم في فترة السماح',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: kWarn)),
+            ]),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             const Expanded(
