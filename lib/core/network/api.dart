@@ -28,7 +28,9 @@ class Api {
   static String? token;
 
   // عميل واحد مشترك: الاتصالات بتفضل مفتوحة (keep-alive).
-  static final http.Client _c = http.Client();
+  // قابل للتبديل من الاختبارات (MockClient) عشان الشاشات تتختبر بنداءات حقيقية الشكل.
+  static http.Client _c = http.Client();
+  static set client(http.Client c) => _c = c;
 
   static Uri _u(String path, [Map<String, String>? query, String? root]) {
     final base = Uri.parse('${root ?? Config.apiBase}/$path');

@@ -461,4 +461,52 @@ class StoreRepo extends ChangeNotifier {
     await MerchantApi.send('POST', 'merchant/ads/request', body: body);
     await loadAds(quiet: true);
   }
+  // ===================== تعديل المنيو =====================
+  // كل عملية بتقرا المنيو من السيرفر بعدها، عشان الشاشة تعرض الحقيقة
+  // مش نسخة محلية ممكن تختلف عن الباقى.
+
+  Future<void> createCategory(String name, {String? description}) async {
+    await MerchantApi.send('POST', 'merchant/categories', body: {
+      'name': name,
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+    });
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> updateCategory(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/categories/$id', body: patch);
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> deleteCategory(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/categories/$id');
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> createItem({
+    required String categoryId,
+    required String name,
+    required num price,
+    String? description,
+  }) async {
+    await MerchantApi.send('POST', 'merchant/items', body: {
+      'category_id': categoryId,
+      'name': name,
+      'price': price,
+      if (description != null && description.trim().isNotEmpty)
+        'description': description.trim(),
+    });
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> updateItem(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/items/$id', body: patch);
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> deleteItem(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/items/$id');
+    await loadMenu(quiet: true);
+  }
 }

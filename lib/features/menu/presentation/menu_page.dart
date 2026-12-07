@@ -5,6 +5,7 @@ import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
+import 'menu_forms.dart';
 
 /// المنيو: الأقسام والأصناف بالأسعار، وكل صنف ليه سويتش إيقاف، وتحت كل صنف
 /// مجموعات الإضافات وخياراتها بأسعارها.
@@ -45,6 +46,11 @@ class _MenuPageState extends State<MenuPage> {
               title: 'المنيو',
               sub: '${cats.length} قسم • ${itemsCount(cats.fold<int>(0, (a, c) => a + ((c['items'] as List?)?.length ?? 0)))}',
               actions: [
+                FilledButton.icon(
+                  onPressed: () => addCategorySheet(context),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('قسم جديد'),
+                ),
                 OutlinedButton.icon(
                   onPressed: () => repo.loadMenu(),
                   icon: const Icon(Icons.refresh, size: 18),
@@ -120,6 +126,24 @@ class _CategoryCard extends StatelessWidget {
       icon: Icons.category_outlined,
       actions: [
         Text(itemsCount(items.length), style: const TextStyle(fontSize: 12, color: kMuted)),
+        IconButton(
+          tooltip: 'إضافة صنف',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.add_circle_outline, size: 19, color: kBrand),
+          onPressed: () => addItemSheet(context, '${cat['id']}'),
+        ),
+        IconButton(
+          tooltip: 'تعديل القسم',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.edit_outlined, size: 18, color: kMuted),
+          onPressed: () => editCategorySheet(context, cat),
+        ),
+        IconButton(
+          tooltip: 'حذف القسم',
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.delete_outline, size: 18, color: kDanger),
+          onPressed: () => deleteCategoryFlow(context, cat),
+        ),
       ],
       child: Column(
         children: [
@@ -173,6 +197,29 @@ class _ItemTile extends StatelessWidget {
           ],
         ),
         children: [
+          Row(children: [
+            TextButton.icon(
+              onPressed: () => editItemSheet(context, it),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('تعديل', style: TextStyle(fontSize: 12)),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: kDanger),
+              onPressed: () => deleteItemFlow(context, it),
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('حذف', style: TextStyle(fontSize: 12)),
+            ),
+            const Spacer(),
+          ]),
+          if ('${it['description'] ?? ''}'.trim().isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('${it['description']}',
+                    style: const TextStyle(fontSize: 12, color: kMuted)),
+              ),
+            ),
           if (groups.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
