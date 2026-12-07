@@ -112,7 +112,13 @@ class _SubscriptionView extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 12),
-              if (b != null) _billingCard(b, s),
+              if (b != null) _billingCard(context, state, b, s),
+              if (state.invoicesError ||
+                  state.invoiceMonths.isNotEmpty ||
+                  state.invoiceEntries.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _invoicesCard(state),
+              ],
             ],
           ],
         );
@@ -132,7 +138,8 @@ class _SubscriptionView extends StatelessWidget {
         ]),
       );
 
-  Widget _billingCard(Map<String, dynamic> b, Map<String, dynamic>? s) {
+  Widget _billingCard(BuildContext context, SubscriptionUiState state,
+      Map<String, dynamic> b, Map<String, dynamic>? s) {
     num n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
     final balance = n(b['balance']);
     final monthTotal = n(b['month_total']);
@@ -163,8 +170,24 @@ class _SubscriptionView extends StatelessWidget {
     final debtLimit = n(b['debt_limit']);
     final graceDays = n(b['grace_days_left']);
 
-    String dir(num v) => v > 0 ? 'عليك لسحابة' : v < 0 ? 'ليك عند سحابة' : 'الحساب متصفي';
-    Color dirColor(num v) => v > 0 ? kDanger : v < 0 ? kBrand : kMuted;
+    // السطر الرئيسي بمنطق مختلف: موجب (سحابة مدينة لك) = خبر كويس = أخضر،
+    // سالب (عليك) = أحمر، صفر = رمادي.
+    Color heroColor(num v) => v > 0 ? kBrand : v < 0 ? kDanger : kMuted;
+    // إشارة الحركة (مش اتجاه): بتتستخدم لأرقام الدفتر بس، والاتجاه بيتكتب
+    // بكلمة في سطور الحركات.
+    // الأرقام الموقّعة بتتحط في عزل LTR عشان السالب/الموجب يفضل قبل الرقم
+    // بدل ما يتقفز آخر السطر في سياق RTL.
+    String sgn(num v) =>
+        v == 0 ? money(0) : '\u2066${v < 0 ? '-' : '+'}${money(v.abs())}\u2069';
+    // السطر الرئيسي = الصافي بعد الدفعات (قرار ٧ ديسمبر ٢٠٢٦): ده الرقم اللي
+    // بيفتح عليه النقاش مع سحابة. رصيد الدفتر بينزل تحت كسطر، مش عنوان.
+    final net = b['net_after_payments'] == null ? null : n(b['net_after_payments']);
+    final hero = net ?? balance;
+    final heroLabel = hero > 0
+        ? 'سحابة مدينة لك بـ'
+        : hero < 0
+            ? 'عليك لسحابة'
+            : 'الحساب متصفي';
 
     return SectionCard(
       title: 'الحسابات',
@@ -177,17 +200,22 @@ class _SubscriptionView extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: dirColor(balance).withValues(alpha: 0.07),
+              color: heroColor(hero).withValues(alpha: 0.07),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(dir(balance),
+              Text(heroLabel,
                   style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: dirColor(balance))),
-              if (balance != 0)
-                Text(money(balance.abs()),
+                      fontSize: 13, fontWeight: FontWeight.w700, color: heroColor(hero))),
+              if (hero != 0)
+                Text(money(hero.abs()),
                     style: TextStyle(
-                        fontSize: 23, fontWeight: FontWeight.w800, color: dirColor(balance))),
+                        fontSize: 23, fontWeight: FontWeight.w800, color: heroColor(hero))),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text('بعد خصم الدفعات المسجّلة',
+                    style: TextStyle(fontSize: 11.5, color: kMuted)),
+              ),
             ]),
           ),
           if (overLimit) ...[
@@ -214,7 +242,7 @@ class _SubscriptionView extends StatelessWidget {
                 Text(
                     b['debt_limit'] == null
                         ? 'المديونية ${money(debt)}'
-                        : 'المديونية ${money(debt)} من ${money(debtLimit)}',
+                        : 'المديونية ${money(debt)} من أقصى ${money(debtLimit)}',
                     style: const TextStyle(fontSize: 12.5, color: kInk, height: 1.6)),
               ]),
             ),
@@ -230,15 +258,17 @@ class _SubscriptionView extends StatelessWidget {
             ]),
           ],
           const SizedBox(height: 12),
-          Row(children: [
-            const Expanded(
-              child: Text('صافي الشهر ده',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: kInk)),
-            ),
-            Text(monthTotal == 0 ? money(0) : '${dir(monthTotal)}: ${money(monthTotal.abs())}',
-                style: TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w800, color: dirColor(monthTotal))),
-          ]),
+          _kv('حركة الدفتر الشهر ده', sgn(monthTotal), strong: true),
+          // رصيد الدفتر بيظهر بس لما يختلف عن حركة الشهر (شهور قديمة أو دفعات
+          // مسجّلة). لو نفس الرقم مش بنكرره — القارئ مش هيفهم الفرق.
+          if ((balance - monthTotal).abs() >= 0.01)
+            _kv('رصيد الدفتر', sgn(balance)),
+          // مش عنوان ومش رصيد نهائي: دول أرقام الدفتر، والرصيد النهائي فوق.
+          const Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 2),
+            child: Text('دي أرقام الدفتر — مش الرصيد النهائي اللي فوق.',
+                style: TextStyle(fontSize: 11.5, color: kMuted)),
+          ),
           for (final r in rows)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -246,7 +276,13 @@ class _SubscriptionView extends StatelessWidget {
                 Expanded(
                     child: Text(r.key,
                         style: const TextStyle(fontSize: 12.5, color: kMuted))),
-                Text('${r.value < 0 ? '+' : '-'}${money(r.value.abs())}',
+                // من غير إشارة سالب: كلمة اتجاه بدالها. الإشارة بتتقرا غلط
+                // (التاجر بيفتكر «-120» رصيد ليه) والمجموع بيطلع بإشارة
+                // معاكسة للهيدر.
+                Text(
+                    r.value == 0
+                        ? money(0)
+                        : '${money(r.value.abs())} · ${r.value < 0 ? 'ليك' : 'عليك'}',
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -260,25 +296,38 @@ class _SubscriptionView extends StatelessWidget {
                     fontSize: 12.5, fontWeight: FontWeight.w800, color: kInk)),
             const SizedBox(height: 6),
             if (b['payments_total'] != null)
-              _kv('دفعات اتسجلت', money(n(b['payments_total']))),
+              _kv('إجمالي الدفعات المسجّلة', money(n(b['payments_total']))),
             if (b['carried_total'] != null)
-              _kv('مرحّل لشهر جاي', money(n(b['carried_total']))),
-            if (b['net_after_payments'] != null) ...[
-              const SizedBox(height: 4),
-              Row(children: [
-                const Expanded(
-                    child: Text('الصافي بعد الدفعات',
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: kInk))),
-                Text(
-                    '${dir(n(b['net_after_payments']))}: ${money(n(b['net_after_payments']).abs())}',
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: dirColor(n(b['net_after_payments'])))),
-              ]),
+              // الترحيل مش سداد: سطر لوحده، ومش داخل في حساب الصافي.
+              _kv('اترحّل للشهر الجاي', money(n(b['carried_total']))),
+          ],
+          // الدفعات المسجّلة: قراءة بس، من `app/payments`. مفيش أي زرار دفع
+          // هنا — تسجيل الدفع شغل لوحة الأدمن.
+          if (!state.paymentsHidden &&
+              (state.payments.isNotEmpty || state.paymentsError)) ...[
+            const Divider(height: 20),
+            const Text('الدفعات المسجّلة',
+                style: TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800, color: kInk)),
+            const SizedBox(height: 6),
+            if (state.paymentsError)
+              const Text('مقدرناش نجيب الدفعات',
+                  style: TextStyle(fontSize: 12.5, color: kMuted))
+            else ...[
+              for (final p in state.payments) _paymentRow(p),
+              if (state.paymentsHasMore)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: state.paymentsLoading
+                        ? null
+                        : () =>
+                            context.read<SubscriptionCubit>().loadMorePayments(),
+                    child: Text(
+                        state.paymentsLoading ? 'بيحمّل…' : 'حمّل أكتر',
+                        style: const TextStyle(fontSize: 12.5)),
+                  ),
+                ),
             ],
           ],
           const Divider(height: 20),
@@ -289,6 +338,340 @@ class _SubscriptionView extends StatelessWidget {
                 style: const TextStyle(fontSize: 12.5, color: kMuted)),
         ],
       ),
+    );
+  }
+
+  /// صف دفعة: سطر أول (التاريخ · الاتجاه · الطريقة) وسطر تاني للمرجع،
+  /// والمبلغ في عمود ثابت. **المرجع مش بيتقص أبدًا** — ده اللي بيتطابق
+  /// مع كشف البنك، فبيلف لسطر جديد لو طال. المبلغ بييجي نص عشري ("250.50").
+  Widget _paymentRow(Map<String, dynamic> p) {
+    final amount = num.tryParse('${p['amount'] ?? ''}') ?? 0;
+    final dirLabel = '${p['direction']}' == 'sahaba_to_merchant'
+        ? 'دفع للتاجر'
+        : 'دفع لسحابة';
+    final method = switch ('${p['method']}') {
+      'bank_transfer' => 'تحويل بنكي',
+      'vodafone_cash' => 'فودافون كاش',
+      'cash_office' => 'كاش من المكتب',
+      'other' => 'وسيلة تانية',
+      _ => '',
+    };
+    final ref = '${p['reference'] ?? ''}'.trim();
+    final head = '${dateOf('${p['paid_at']}')} · $dirLabel';
+    // سطر تاني: الطريقة والمرجع. بيلف لسطر جديد ومابيتقصّش — المرجع هو اللي
+    // بيتطابق مع كشف البنك.
+    final sub = [
+      if (method.isNotEmpty) method,
+      if (ref.isNotEmpty) 'المرجع: $ref',
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(head,
+                    style: const TextStyle(fontSize: 12.5, color: kMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                if (sub.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(sub,
+                        style: const TextStyle(fontSize: 12, color: kMuted)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 96,
+            child: Text(money(amount),
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: kInk)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// الفواتير: صف لكل شهر بإجماليه، ويتفتح على حركاته.
+  /// البيانات من نفس نداء `app/billing` — قراءة بس، مفيش أي زرار.
+  Widget _invoicesCard(SubscriptionUiState state) {
+    if (state.invoicesError) {
+      return SectionCard(
+        title: 'الفواتير',
+        icon: Icons.description_outlined,
+        child: const Text('مقدرناش نجيب حركات الحساب',
+            style: TextStyle(fontSize: 12.5, color: kMuted)),
+      );
+    }
+
+    num n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+
+    // الحركات متجمعة بالشهر، وإجمالي كل شهر من الـapi (الأحدث الأول).
+    final byMonth = <String, List<Map<String, dynamic>>>{};
+    for (final e in state.invoiceEntries) {
+      final m = '${e['period_month'] ?? ''}'.split('T').first;
+      if (m.length >= 7) byMonth.putIfAbsent(m.substring(0, 7), () => []).add(e);
+    }
+    final totals = <String, num>{};
+    // بنحتفظ بالخريطة كاملة عشان حالة الشهر (paid_total/remaining/status)
+    // تروح للصف زي ما السيرفر بعتها.
+    final monthMaps = <String, Map<String, dynamic>>{};
+    for (final m in state.invoiceMonths) {
+      final key = '${m['month'] ?? ''}'.split('T').first;
+      if (key.length >= 7) {
+        totals[key.substring(0, 7)] = n(m['total']);
+        monthMaps[key.substring(0, 7)] = m;
+      }
+    }
+
+    // الشهور اللي بتتعرض: اللي فيها حركات + اللي إجماليها مش صفر + الشهر
+    // الحالي. الشهور الفاضية مش بتتعرض — صفوف بصفر مش معلومة (قرار ٧ ديسمبر).
+    final now = DateTime.now();
+    final currentKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final keys = <String>{
+      ...byMonth.keys,
+      ...totals.entries.where((e) => e.value != 0).map((e) => e.key),
+      currentKey,
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+
+    final rows = <Widget>[
+      for (final key in keys)
+        _MonthTile(
+          monthKey: key,
+          total: totals[key] ?? 0,
+          month: monthMaps[key],
+          entries: byMonth[key] ?? const [],
+          initiallyOpen:
+              key == currentKey && (byMonth[key]?.isNotEmpty ?? false),
+        ),
+    ];
+
+    return SectionCard(
+      title: 'الفواتير',
+      icon: Icons.description_outlined,
+      tip: 'كل شهر بإجماليه وحركاته من دفتر سحابة. موجب = عليك، سالب = ليك.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // كل شهر بإجمالي حركاته — مش الرصيد الكلي (ده فوق في كارت الحسابات).
+        const Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: Text('إجمالي حركات كل شهر من دفتر سحابة — الرصيد الكلي فوق في كارت الحسابات.',
+              style: TextStyle(fontSize: 11.5, color: kMuted)),
+        ),
+        // تفسير الإشارة الموقّعة على مجموع كل شهر.
+        const Padding(
+          padding: EdgeInsets.only(bottom: 6),
+          child: Text('سالب = ليك · موجب = عليك',
+              style: TextStyle(fontSize: 11.5, color: kMuted)),
+        ),
+        ...rows,
+      ]),
+    );
+  }
+}
+
+/// صف شهر واحد في قسم الفواتير: الإجمالي ظاهر، والحركات بتتفتح بالضغط.
+/// مفيش أنيميشن هنا عن قصد: اللقطات (golden) بتتقارن بكسل بكسل، وفتح متحرك
+/// بيخلي الشكل يعتمد على توقيت وصول البيانات.
+class _MonthTile extends StatefulWidget {
+  const _MonthTile({
+    required this.monthKey,
+    required this.total,
+    required this.entries,
+    this.month,
+    this.initiallyOpen = false,
+  });
+
+  final String monthKey;
+  final num total;
+  final List<Map<String, dynamic>> entries;
+
+  /// خريطة الشهر زي ما رجعت من `app/billing` — فيها حالة الشهر لو الـAPI
+  /// بيبعتها: `paid_total` · `carried_total` · `remaining` · `status`.
+  final Map<String, dynamic>? month;
+  final bool initiallyOpen;
+
+  @override
+  State<_MonthTile> createState() => _MonthTileState();
+}
+
+class _MonthTileState extends State<_MonthTile> {
+  late bool _open = widget.initiallyOpen;
+
+  static const _kinds = <String, String>{
+    'commission': 'عمولة',
+    'fixed_fee': 'رسم ثابت',
+    'over_cap_fee': 'رسم تجاوز السقف',
+    'min_topup': 'فرق الحد الأدنى',
+    'subscription_fee': 'رسوم اشتراك',
+    'payment_fee': 'رسوم الدفع الإلكتروني',
+    'delivery_fee': 'رسوم توصيل',
+    'food_credit': 'أكل مدفوع أونلاين لسحابة',
+    'platform_discount': 'خصم ممول من سحابة',
+    'adjustment': 'تعديل',
+    'settlement': 'دفعة اتسددت',
+  };
+
+  num _n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+
+  String _sgn(num v) =>
+      v == 0 ? money(0) : '\u2066${v < 0 ? '-' : '+'}${money(v.abs())}\u2069';
+
+  /// حالة الشهر من السيرفر — القيم الأربعة اللي الـAPI بيبعتها في `status`:
+  /// `clear` (مفيش مستحق أو رصيد للتاجر) · `paid` · `partial` · `due`.
+  /// أي قيمة تانية = مفيش شارة، بدل ما نخمّن.
+  ({String label, Color color})? _statusBadge(String? status) {
+    switch ((status ?? '').trim().toLowerCase()) {
+      case 'clear':
+        return (label: 'مفيش مستحق', color: kMuted);
+      case 'paid':
+        return (label: 'مسدد', color: kMuted);
+      case 'partial':
+        return (label: 'مسدد جزئيًا', color: kWarn);
+      case 'due':
+        return (label: 'مستحق', color: kDanger);
+    }
+    return null;
+  }
+
+  Widget _line(String label, String value) => Padding(
+        padding: const EdgeInsets.only(top: 4, right: 24),
+        child: Row(children: [
+          Expanded(
+              child:
+                  Text(label, style: const TextStyle(fontSize: 12, color: kMuted))),
+          Text(value,
+              style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: kInk)),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.total;
+    final m = widget.month;
+    num? opt(String k) => m == null || m[k] == null ? null : _n(m[k]);
+    final paid = opt('paid_total');
+    final remaining = opt('remaining');
+    final carried = opt('carried_total');
+    final status = m == null ? null : '${m['status'] ?? ''}'.trim().toLowerCase();
+    final badge = _statusBadge(status);
+    // جنب الشارة بنعرض الباقي (remaining) مش الإجمالي: الإجمالي هو اللي كان
+    // مستحق أصلًا، واللي بيفرق دلوقتي هو الباقي. لو مفيش remaining نعرض الإجمالي.
+    final shown = remaining ?? total;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Icon(_open ? Icons.expand_less : Icons.expand_more,
+                  size: 18, color: kMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(monthLabel(widget.monthKey),
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: kInk)),
+              ),
+              // مجموع الشهر من غير كلمة اتجاه: الاتجاه مكتوب في سطور الحركات
+              // نفسها، عشان مايبقاش فيه رقمين «عليك» على نفس الشاشة.
+              if (badge != null) ...[
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: badge.color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(badge.label,
+                      style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: badge.color)),
+                ),
+                const SizedBox(width: 6),
+              ],
+              // لون الرقم بيتبع الحالة مش إشارة الإجمالي: مسدد/clear رمادي،
+              // جزئي برتقالي، مستحق أحمر.
+              Text(
+                  shown == 0
+                      ? money(0)
+                      : '\u2066${shown < 0 ? '-' : '+'}${money(shown.abs())}\u2069',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: badge?.color ??
+                          (shown > 0
+                              ? kDanger
+                              : (shown < 0 ? kBrand : kMuted)))),
+            ]),
+          ),
+        ),
+        if (_open) ...[
+          if (widget.entries.isEmpty && total == 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6, right: 24),
+              child: Text('مفيش حركات على الحساب الشهر ده',
+                  style: const TextStyle(fontSize: 12.5, color: kMuted)),
+            )
+          else
+            for (final e in widget.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4, right: 24),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(
+                      '${dateOf('${e['created_at']}')} · ${_kinds['${e['kind']}'] ?? e['kind']}'
+                      '${e['order_number'] == null ? '' : ' · #${e['order_number']}'}',
+                      style: const TextStyle(fontSize: 12.5, color: kMuted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Builder(builder: (_) {
+                    final v = _n(e['amount']);
+                    // نفس منظور صاحب المتجر: الموجب في الدفتر = عليه.
+                    // نفس القاعدة: كلمة اتجاه بدل الإشارة، عشان مجموع
+                    // السطور يطلع بنفس إشارة الهيدر بالحرف.
+                    return Text(
+                        v == 0
+                            ? money(0)
+                            : '${money(v.abs())} · ${v < 0 ? 'ليك' : 'عليك'}',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: v < 0 ? kBrand : kDanger));
+                  }),
+                ]),
+              ),
+          if (paid != null || remaining != null || carried != null) ...[
+            const SizedBox(height: 2),
+            // الأصفار مش معلومة: بنعرض السطر بس لما يبقى فيه رقم.
+            if (paid != null && paid != 0) _line('المسدد من الشهر ده', money(paid)),
+            // «الباقي» ليه معنى بس لما يبقى فيه باقي فعلًا؛ في شهر clear
+            // الرقم السالب معناه رصيد للتاجر، وده ظاهر فوق جنب الشارة.
+            if (remaining != null && remaining > 0)
+              _line('الباقي على الشهر ده', _sgn(remaining)),
+            if (carried != null && carried != 0)
+              _line('اترحّل للشهر الجاي', money(carried)),
+          ],
+        ],
+      ],
     );
   }
 }

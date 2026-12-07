@@ -29,6 +29,8 @@ class FakeServer {
       if (p.endsWith('/blocked-phones')) return _ok({'items': blocked});
       if (p.endsWith('/discounts')) return _ok({'discounts': discounts});
       if (p.endsWith('/account')) return _ok(account);
+      if (p.endsWith('/billing')) return _ok(billing);
+      if (p.endsWith('/payments')) return _ok(payments);
       if (p.endsWith('/reports')) return _ok(report);
       if (p.endsWith('/store')) return _ok({'store': store});
       if (p.endsWith('/ads')) return _ok(ads);
@@ -56,18 +58,20 @@ class FakeServer {
   Map<String, dynamic> get account => {
         'expired': false,
         'due': false,
-        'balance': 0,
-        'month_total': 0,
+        // نفس رد اللايف لمتجر التست بالحرف (٩:٣٠ م): balance −90.98،
+        // month_total −90.98، payments_total 0، carried_total 0،
+        // net_after_payments 157.48 (بعد فيكس الـAPI).
+        'balance': -90.98,
+        'month_total': -90.98,
         'delivered_orders': 42,
-        // مديونية فوق الحد + فترة سماح: بتختبر تحذير شاشة الاشتراك.
-        'debt': 750,
+        'debt': 0,
         'debt_limit': 500,
-        'debt_over_limit': true,
-        'grace_days_left': 4,
+        'debt_over_limit': false,
+        'grace_days_left': 0,
         // الدفعات والترحيل (بعد ١١٤): بتظهر جوه كارت الحسابات قراءة بس.
-        'payments_total': 200.0,
-        'carried_total': 50.0,
-        'net_after_payments': 100.5,
+        'payments_total': 0.0,
+        'carried_total': 0.0,
+        'net_after_payments': 157.48,
         'can_request_ads': true,
         'support_whatsapp': '201000000000',
         'subscription': {
@@ -79,10 +83,50 @@ class FakeServer {
           'orders_used': 42,
           'cap_reached': false,
         },
+        // 120 رسوم سحابة − 210.98 خصم ممول = −90.98 = month_total.
         'month_totals': {
           'commission': 120.0,
-          'payment_fee': 15.0,
+          'platform_discount': -210.98,
         },
+      };
+
+  /// نداء `app/payments`: المبلغ نص عشري زي ما السيرفر بيبعته بالحرف.
+  Map<String, dynamic> get payments => {
+        'payments': <Map<String, dynamic>>[],
+        'totals': {'to_sahaba': 0, 'to_merchant': 0, 'net': 0},
+        'limit': 50,
+        'offset': 0,
+      };
+
+  /// نداء `app/billing`: إجمالي كل شهر + حركاته (نفس شكل تطبيق الاستقبال).
+  Map<String, dynamic> get billing => {
+        'balance': -90.98,
+        'month_total': -90.98,
+        'months': [
+          {
+            'month': '2026-12',
+            'total': -90.98,
+            'paid_total': 0,
+            'carried_total': 0,
+            'remaining': -90.98,
+            'status': 'clear',
+          },
+        ],
+        'entries': [
+          {
+            'period_month': '2026-12-01',
+            'kind': 'commission',
+            'amount': 120.0,
+            'order_number': 326,
+            'created_at': '2026-12-06T10:00:00Z',
+          },
+          {
+            'period_month': '2026-12-01',
+            'kind': 'platform_discount',
+            'amount': -210.98,
+            'created_at': '2026-12-06T10:00:00Z',
+          },
+        ],
       };
 
   /// تواريخ الطلبات بتتحسب من دلوقتي بفرق ثابت، عشان نص «قبل ٣ ساعات»
