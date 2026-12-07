@@ -24,6 +24,8 @@
     #splash img { width: 132px; height: auto; }
     #splash .t { font-size: 15px; font-weight: 600; }
     #splash .p { font-size: 12px; color: #6B7C73; font-variant-numeric: tabular-nums; }
+    #splash .slow { font-size: 12px; color: #8A6D3B; display: none; }
+    #splash .slow.on { display: block; }
     #splash .bar {
       width: 168px; height: 4px; border-radius: 99px; background: #DCE7E0; overflow: hidden;
     }
@@ -48,13 +50,14 @@
     <div class="t">بنجهّز اللوحة…</div>
     <div class="bar" id="splash-bar"><i></i></div>
     <div class="p" id="splash-pct">0%</div>
+    <div class="slow" id="splash-slow">لسه بنحمّل… النت عندك بطيء شوية، استحمل شوية كمان.</div>
     <div id="splash-error">
       <div class="t">التحميل واقف</div>
       <div class="s">النت بطيء أو مقطوع — جرّب تاني بعد شوية.</div>
       <button type="button" onclick="location.reload()">جرّب تاني</button>
     </div>
   </div>
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js" async onerror="window.__splashFail&&window.__splashFail()"></script>
   <script>
     (function () {
       var bar = document.querySelector('#splash .bar i');
@@ -98,19 +101,48 @@
         }
       }, 110);
 
-      // شاشة الخطأ: شبكة معلّقة ما تجمّدش الشاشة من غير تفسير.
-      var bootTimer = setTimeout(function () {
+      // بطء مش فشل: بعد ١٢ ثانية بنطمّن المستخدم إن التحميل لسه شغال، من غير
+      // ما نقول إنه واقف. شاشة الخطأ بتيجي بس من فشل حقيقي (تحته).
+      var slowTimer = setTimeout(function () {
+        var slow = document.getElementById('splash-slow');
+        if (slow) slow.className = 'slow on';
+      }, 12000);
+
+      // فشل حقيقي بس: ملف أساسي رجع error، أو مفيش أي تقدّم خالص بعد ٦٠ ثانية.
+      var failed = false;
+      window.__splashFail = function () {
+        if (failed) return;
+        failed = true;
+        clearTimeout(slowTimer);
+        clearTimeout(deadTimer);
+        clearInterval(creep);
+        clearInterval(smooth);
         var b = document.getElementById('splash-bar');
         if (b) b.style.display = 'none';
         var p = document.getElementById('splash-pct');
         if (p) p.style.display = 'none';
+        var slow = document.getElementById('splash-slow');
+        if (slow) slow.className = 'slow';
         var err = document.getElementById('splash-error');
         if (err) err.className = 'on';
-      }, 12000);
+      };
+
+      // أي ملف أساسي بيفشل في التحميل = فشل حقيقي (404 أو الشبكة قطعت).
+      window.addEventListener('error', function (e) {
+        var t = e && e.target;
+        if (!t || !t.src) return;
+        if (/flutter_bootstrap\.js|main\.dart\.js|canvaskit/.test(t.src)) window.__splashFail();
+      }, true);
+
+      // شبكة ميتة تمامًا: مفيش أي تقدّم ملحوظ بعد دقيقة.
+      var deadTimer = setTimeout(function () {
+        if (shown < 10) window.__splashFail();
+      }, 60000);
 
       // بنقفل الشاشة على أول إطار حقيقي من Flutter — مش بعداد ثابت.
       window.addEventListener('flutter-first-frame', function () {
-        clearTimeout(bootTimer);
+        clearTimeout(slowTimer);
+        clearTimeout(deadTimer);
         clearInterval(creep);
         clearInterval(smooth);
         shown = 100;
