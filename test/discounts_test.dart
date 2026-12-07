@@ -226,9 +226,11 @@ void main() {
 
     // ولا كلمة null فى الشاشة
     expect(find.textContaining('null'), findsNothing);
-    // والعنوان بيتكوّن من نوع الخصم وقيمته
-    expect(find.text('خصم 25%'), findsWidgets);
-    expect(find.text('خصم 50 ج.م'), findsWidgets);
+    // والعنوان بيتكوّن من نوع الخصم وقيمته، ومابيتكررش تحت
+    expect(find.text('خصم 25%'), findsOneWidget);
+    expect(find.text('خصم 50 ج.م'), findsOneWidget);
+    expect(find.text('حد أدنى 200 ج.م • من المنصة'), findsOneWidget);
+    expect(find.textContaining('خصم 50 ج.م •'), findsNothing);
 
     // ونفس العنوان بيتقال فى تأكيد المسح
     await t.tap(find.byTooltip('مسح الخصم').at(2));

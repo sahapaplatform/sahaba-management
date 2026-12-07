@@ -45,11 +45,23 @@ class _DiscountsPageState extends State<DiscountsPage> {
     return 'مفيش اتصال بالنت، جرّب تانى';
   }
 
-  String _line(Map<String, dynamic> d) {
+  /// رأس الخصم من نوعه وقيمته: «خصم ٢٠%» أو «خصم ٥٠ ج.م».
+  String _head(Map<String, dynamic> d) {
     final type = '${d['discount_type'] ?? ''}';
     final v = num.tryParse('${d['discount_value']}') ?? 0;
-    final head = type == 'percentage' ? 'خصم ${_n(v)}%' : 'خصم ${money(v)}';
-    final parts = <String>[head];
+    return type == 'percentage' ? 'خصم ${_n(v)}%' : 'خصم ${money(v)}';
+  }
+
+  /// العنوان اللى التاجر كتبه، أو null لو مفيش عنوان.
+  String? _ownTitle(Map<String, dynamic> d) {
+    final t = '${d['title'] ?? ''}'.trim();
+    return (t.isEmpty || t == 'null') ? null : t;
+  }
+
+  /// سطر التفاصيل تحت العنوان: الحد الأدنى وأقصى الخصم والمصدر. مابيكررش
+  /// رأس الخصم لما العنوان نفسه جاى منه، عشان مايبقاش «خصم ٢٠%» مرتين.
+  String _line(Map<String, dynamic> d) {
+    final parts = <String>[if (_ownTitle(d) != null) _head(d)];
     if (d['min_order_amount'] != null) parts.add('حد أدنى ${money(num.tryParse('${d['min_order_amount']}'))}');
     if (d['max_discount_amount'] != null) parts.add('أقصى خصم ${money(num.tryParse('${d['max_discount_amount']}'))}');
     if (d['funded_by'] != null && '${d['funded_by']}' != 'restaurant') parts.add('من المنصة');
@@ -59,13 +71,7 @@ class _DiscountsPageState extends State<DiscountsPage> {
   /// عنوان مقروء للخصم: العنوان اللى التاجر كتبه، ولو مفيش عنوان (أو جاى
   /// null من السيرفر) بيتكوّن من نوع الخصم وقيمته — «خصم ٢٠%» أو «خصم ٥٠ ج.م».
   /// عمر الشاشة ما بتعرض كلمة null.
-  String _title(Map<String, dynamic> d) {
-    final t = '${d['title'] ?? ''}'.trim();
-    if (t.isNotEmpty && t != 'null') return t;
-    final type = '${d['discount_type'] ?? ''}';
-    final v = num.tryParse('${d['discount_value']}') ?? 0;
-    return type == 'percentage' ? 'خصم ${_n(v)}%' : 'خصم ${money(v)}';
-  }
+  String _title(Map<String, dynamic> d) => _ownTitle(d) ?? _head(d);
 
   Future<void> _toggle(Map<String, dynamic> d, bool v) async {
     try {
@@ -427,11 +433,13 @@ class _DiscountsPageState extends State<DiscountsPage> {
                     child: ListTile(
                       title: Text(_title(d),
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(_line(d),
-                            style: const TextStyle(fontSize: 12, color: kMuted)),
-                      ),
+                      subtitle: _line(d).isEmpty
+                          ? null
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(_line(d),
+                                  style: const TextStyle(fontSize: 12, color: kMuted)),
+                            ),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         Switch(
                           value: d['is_active'] == true,
