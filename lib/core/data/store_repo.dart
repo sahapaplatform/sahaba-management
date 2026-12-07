@@ -46,11 +46,6 @@ class StoreRepo extends ChangeNotifier {
   bool storeLoading = false;
   bool storeError = false;
 
-  // ---------- الإعلانات ----------
-  Map<String, dynamic>? ads;
-  bool adsLoading = false;
-  bool adsError = false;
-
   bool get merchantAvailable => MerchantApi.available;
 
   void reset() {
@@ -61,7 +56,6 @@ class StoreRepo extends ChangeNotifier {
     billing = null;
     report = null;
     storeInfo = null;
-    ads = null;
     hasOlder = false;
     _oldest = null;
     ordersAt = null;
@@ -368,30 +362,6 @@ class StoreRepo extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ===================== الإعلانات =====================
-
-  Future<void> loadAds({bool quiet = false}) async {
-    if (!quiet) {
-      adsLoading = true;
-      adsError = false;
-      notifyListeners();
-    }
-    try {
-      ads = await MerchantApi.get('merchant/ads');
-      adsError = false;
-    } catch (e) {
-      _fail(e);
-      adsError = true;
-    } finally {
-      adsLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> requestAd(Map<String, dynamic> body) async {
-    await MerchantApi.send('POST', 'merchant/ads/request', body: body);
-    await loadAds(quiet: true);
-  }
   // ===================== تعديل المنيو =====================
   // كل عملية بتقرا المنيو من السيرفر بعدها، عشان الشاشة تعرض الحقيقة
   // مش نسخة محلية ممكن تختلف عن الباقى.

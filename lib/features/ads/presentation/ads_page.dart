@@ -55,7 +55,7 @@ class AdsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => AdsCubit(AdsRepo())..start(),
+      create: (_) => AdsCubit(AdsRepo.i)..start(),
       child: const _AdsView(),
     );
   }
