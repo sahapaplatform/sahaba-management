@@ -350,7 +350,11 @@ class StoreRepo extends ChangeNotifier {
           [];
       invoicesError = false;
     } catch (e) {
-      _fail(e);
+      // `app/billing` نداء تطبيق الاستقبال: السيرفر بيقبل عليه توكن typ=app بس،
+      // وتوكن لوحة التاجر typ=merchant، فبيرد 401 UNAUTHENTICATED. الـ401 هنا
+      // معناه «النداء ده مش مسموح بالتوكن ده»، مش «الجلسة انتهت» — لو ندهنا
+      // _fail كانت اللوحة بتخرج لشاشة الدخول بعد كل دخول ناجح.
+      if (!(e is ApiError && e.isAuth)) _fail(e);
       invoicesError = true;
     }
     invoicesLoading = false;
@@ -391,6 +395,13 @@ class StoreRepo extends ChangeNotifier {
         paymentsHasMore = false;
         paymentsHidden = true;
         paymentsError = false;
+      } else if (e is ApiError && e.isAuth) {
+        // نفس السبب: `app/payments` بترفض توكن لوحة التاجر بـ401. ده مش انتهاء
+        // جلسة، فمابنطلعش المتجر برة اللوحة — بنعرض خطأ على القايمة بس.
+        payments = [];
+        paymentsTotals = null;
+        paymentsHasMore = false;
+        paymentsError = true;
       } else {
         _fail(e);
         paymentsError = true;
