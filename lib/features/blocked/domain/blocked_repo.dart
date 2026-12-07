@@ -1,21 +1,52 @@
-import 'package:flutter/foundation.dart';
+import '../../../core/data/feature_repo.dart';
+import '../../../core/network/merchant_api.dart';
 
-import '../../../core/data/store_repo.dart';
+/// ريبو المحظورين: قراءة الأرقام المحظورة، حظر رقم، ورفع الحظر — مالك الحالة لوحده.
+class BlockedRepo extends FeatureRepo {
+  BlockedRepo._();
+  static final BlockedRepo i = BlockedRepo._();
 
-/// ريبو المحظورين: قراءة الأرقام المحظورة، حظر رقم، ورفع الحظر.
-class BlockedRepo {
-  BlockedRepo([StoreRepo? store]) : _store = store ?? StoreRepo.i;
+  List<Map<String, dynamic>> numbers = [];
+  bool loading = false;
+  bool error = false;
 
-  final StoreRepo _store;
+  void reset() {
+    numbers = [];
+    loading = false;
+    error = false;
+    notifyListeners();
+  }
 
-  List<Map<String, dynamic>> get numbers => _store.blocked;
-  bool get loading => _store.blockedLoading;
-  bool get error => _store.blockedError;
+  Future<void> load({bool quiet = false}) async {
+    if (!quiet) {
+      loading = true;
+      error = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/blocked-phones');
+      numbers = ((j['items'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      error = false;
+    } catch (e) {
+      failApi(e);
+      error = true;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
 
-  void addListener(VoidCallback listener) => _store.addListener(listener);
-  void removeListener(VoidCallback listener) => _store.removeListener(listener);
+  Future<void> block(String phone, {String? note}) async {
+    await MerchantApi.send('POST', 'merchant/blocked-phones',
+        body: {'phone': phone, if (note != null && note.isNotEmpty) 'note': note});
+    await load(quiet: true);
+  }
 
-  Future<void> load() => _store.loadBlocked();
-  Future<void> block(String phone, {String? note}) => _store.blockPhone(phone, note: note);
-  Future<void> unblock(String id) => _store.unblockPhone(id);
+  Future<void> unblock(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/blocked-phones/$id');
+    numbers = numbers.where((e) => '${e['id']}' != id).toList();
+    notifyListeners();
+  }
 }

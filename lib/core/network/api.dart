@@ -30,6 +30,10 @@ class Api {
 
   static String? token;
 
+  /// هوك واحد لانتهاء الجلسة: أى ريبو شاف 401 بينده عليه، والتطبيق بيرجع
+  /// لشاشة الدخول. بيتظبط مرة واحدة فى main.
+  static void Function()? onAuthExpired;
+
   // عميل واحد مشترك: الاتصالات بتفضل مفتوحة (keep-alive).
   // قابل للتبديل من الاختبارات (MockClient) عشان الشاشات تتختبر بنداءات حقيقية الشكل.
   static http.Client _c = http.Client();

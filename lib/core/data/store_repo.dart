@@ -29,16 +29,6 @@ class StoreRepo extends ChangeNotifier {
   bool menuLoading = false;
   bool menuError = false;
 
-  // ---------- المواعيد ----------
-  List<Map<String, dynamic>> hours = [];
-  bool hoursLoading = false;
-  bool hoursError = false;
-
-  // ---------- المحظورين ----------
-  List<Map<String, dynamic>> blocked = [];
-  bool blockedLoading = false;
-  bool blockedError = false;
-
   // ---------- الحسابات ----------
   Map<String, dynamic>? subscription;
   Map<String, dynamic>? billing;
@@ -67,8 +57,6 @@ class StoreRepo extends ChangeNotifier {
     orders = [];
     menu = [];
     items = [];
-    hours = [];
-    blocked = [];
     subscription = null;
     billing = null;
     report = null;
@@ -83,7 +71,7 @@ class StoreRepo extends ChangeNotifier {
   /// أى 401 معناه الجلسة انتهت — الشاشات بتقرا الفلاج ده وتطلع لشاشة الدخول.
   void _fail(Object e) {
     if (e is ApiError && e.isAuth) {
-      onExpired?.call();
+      (onExpired ?? Api.onAuthExpired)?.call();
     }
   }
 
@@ -291,70 +279,6 @@ class StoreRepo extends ChangeNotifier {
   Future<void> deleteDiscount(String id) async {
     await MerchantApi.send('DELETE', 'merchant/discounts/$id');
     await loadDiscounts(quiet: true);
-  }
-
-  // ===================== المواعيد =====================
-
-  Future<void> loadHours({bool quiet = false}) async {
-    if (!quiet) {
-      hoursLoading = true;
-      hoursError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/hours');
-      hours = ((j['hours'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      hoursError = false;
-    } catch (e) {
-      _fail(e);
-      hoursError = true;
-    } finally {
-      hoursLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> saveHours(List<Map<String, dynamic>> list) async {
-    await MerchantApi.send('PUT', 'merchant/hours', body: {'hours': list});
-    hours = list;
-    notifyListeners();
-  }
-
-  // ===================== المحظورين =====================
-
-  Future<void> loadBlocked({bool quiet = false}) async {
-    if (!quiet) {
-      blockedLoading = true;
-      blockedError = false;
-      notifyListeners();
-    }
-    try {
-      final j = await MerchantApi.get('merchant/blocked-phones');
-      blocked = ((j['items'] as List?) ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      blockedError = false;
-    } catch (e) {
-      _fail(e);
-      blockedError = true;
-    } finally {
-      blockedLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> blockPhone(String phone, {String? note}) async {
-    await MerchantApi.send('POST', 'merchant/blocked-phones',
-        body: {'phone': phone, if (note != null && note.isNotEmpty) 'note': note});
-    await loadBlocked(quiet: true);
-  }
-
-  Future<void> unblockPhone(String id) async {
-    await MerchantApi.send('DELETE', 'merchant/blocked-phones/$id');
-    blocked = blocked.where((e) => '${e['id']}' != id).toList();
-    notifyListeners();
   }
 
   // ===================== الاشتراك والحسابات =====================

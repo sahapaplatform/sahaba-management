@@ -16,7 +16,7 @@ class BlockedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => BlockedCubit(BlockedRepo())..start(),
+      create: (_) => BlockedCubit(BlockedRepo.i)..start(),
       child: const _BlockedView(),
     );
   }

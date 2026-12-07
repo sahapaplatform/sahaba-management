@@ -17,7 +17,7 @@ class HoursPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => HoursCubit(HoursRepo())..start(),
+      create: (_) => HoursCubit(HoursRepo.i)..start(),
       child: const _HoursView(),
     );
   }

@@ -1,20 +1,46 @@
-import 'package:flutter/foundation.dart';
+import '../../../core/data/feature_repo.dart';
+import '../../../core/network/merchant_api.dart';
 
-import '../../../core/data/store_repo.dart';
+/// ريبو المواعيد: قراءة ساعات المتجر وحفظها — مالك الحالة لوحده.
+class HoursRepo extends FeatureRepo {
+  HoursRepo._();
+  static final HoursRepo i = HoursRepo._();
 
-/// ريبو المواعيد: قراءة ساعات المتجر وحفظها.
-class HoursRepo {
-  HoursRepo([StoreRepo? store]) : _store = store ?? StoreRepo.i;
+  List<Map<String, dynamic>> hours = [];
+  bool loading = false;
+  bool error = false;
 
-  final StoreRepo _store;
+  void reset() {
+    hours = [];
+    loading = false;
+    error = false;
+    notifyListeners();
+  }
 
-  List<Map<String, dynamic>> get hours => _store.hours;
-  bool get loading => _store.hoursLoading;
-  bool get error => _store.hoursError;
+  Future<void> load({bool quiet = false}) async {
+    if (!quiet) {
+      loading = true;
+      error = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/hours');
+      hours = ((j['hours'] as List?) ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      error = false;
+    } catch (e) {
+      failApi(e);
+      error = true;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
 
-  void addListener(VoidCallback listener) => _store.addListener(listener);
-  void removeListener(VoidCallback listener) => _store.removeListener(listener);
-
-  Future<void> load() => _store.loadHours();
-  Future<void> save(List<Map<String, dynamic>> week) => _store.saveHours(week);
+  Future<void> save(List<Map<String, dynamic>> week) async {
+    await MerchantApi.send('PUT', 'merchant/hours', body: {'hours': week});
+    hours = week;
+    notifyListeners();
+  }
 }
