@@ -19,6 +19,7 @@ import 'package:sahaba_merchant/features/menu/presentation/menu_page.dart';
 import 'package:sahaba_merchant/features/orders/presentation/orders_page.dart';
 import 'package:sahaba_merchant/features/overview/presentation/overview_page.dart';
 import 'package:sahaba_merchant/features/reports/presentation/reports_page.dart';
+import 'package:sahaba_merchant/features/shell/presentation/shell.dart';
 import 'package:sahaba_merchant/features/shell/presentation/sidebar.dart';
 import 'package:sahaba_merchant/features/store/presentation/store_page.dart';
 import 'package:sahaba_merchant/features/subscription/presentation/subscription_page.dart';
@@ -178,6 +179,15 @@ void main() {
         );
       }
     });
+  });
+
+  testWidgets('لقطة الهيكل', (tester) async {
+    useFakeServer(FakeServer());
+    for (final entry in _sizes.entries) {
+      await _pump(tester, _plain(const Shell(storeName: 'مطعم النخلة')), size: entry.value);
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/shell_${entry.key}.png'));
+    }
   });
 
   testWidgets('لقطة login', (tester) async {
