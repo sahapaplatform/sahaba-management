@@ -28,12 +28,29 @@ class _ReportsView extends StatelessWidget {
 
   static const _ranges = [('today', 'النهاردة'), ('week', 'آخر ٧ أيام'), ('month', 'الشهر ده')];
 
+  /// اسم الفترة اللي الكروت بتعرضها — كل رقم في الشاشة لازم يبقى مكتوب جنبه
+  /// فترته، وإلا التاجر بيقارن رقم النهاردة برقم الأسبوع ويفتكر إن فيه غلط.
+  static String _period(String range) =>
+      _ranges.firstWhere((x) => x.$1 == range, orElse: () => _ranges[1]).$2;
+
+  /// فلوس من السيرفر: «مش متاح» لو المفتاح ناقص، مش 0 ج.م.
+  static String _moneyOrNA(dynamic v) {
+    final n = num.tryParse('$v');
+    return n == null ? 'مش متاح' : money(n);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<ReportsCubit>();
     return BlocBuilder<ReportsCubit, ReportsState>(
       builder: (context, state) {
         final r = state.report;
+        final period = _period(state.range);
+        // `orders` من السيرفر = المكتملة بس (الملغي مالوش مبيعات ومش داخل
+        // في المتوسط)، و`cancelled` لوحدها في نفس الفترة. اللي مش راجع = null
+        // (مش صفر) عشان الكارت يقول «مش متاح».
+        final ordersN = num.tryParse('${r?['orders']}');
+        final cancelledN = num.tryParse('${r?['cancelled']}');
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
@@ -88,30 +105,40 @@ class _ReportsView extends StatelessWidget {
                       width: w,
                       child: StatCard(
                         label: 'المبيعات',
-                        value: money(num.tryParse('${r['sales'] ?? 0}')),
+                        value: _moneyOrNA(r['sales']),
                         icon: Icons.payments_outlined,
+                        sub: '$period · من غير الملغي',
                       ),
                     ),
                     SizedBox(
                       width: w,
                       child: StatCard(
-                        label: 'عدد الطلبات',
-                        // السيرفر بيرجّع orders = الطلبات غير الملغية بس، وcancelled لوحدها في نفس الفترة.
-                        // فالرقم في الكارت لازم يبقى مجموعهم، وإلا الـsub بيبان أكبر من القيمة نفسها.
-                        value: intNum((num.tryParse('${r['orders'] ?? 0}') ?? 0) +
-                            (num.tryParse('${r['cancelled'] ?? 0}') ?? 0)),
+                        label: 'الطلبات المكتملة',
+                        // العدد هنا هو نفس المقام اللي المتوسط بيتقسم عليه.
+                        // الملغي مكتوب في السطر التحتاني بلقطة لوحده — مش مدموج
+                        // في العدد، عشان المتوسط ما يبانش مناقض للكارت اللي جنبه.
+                        value: ordersN == null ? 'مش متاح' : intNum(ordersN),
                         icon: Icons.receipt_long_outlined,
                         color: kInfo,
-                        sub: '${r['orders'] ?? 0} مكتمل · ${r['cancelled'] ?? 0} ملغي',
+                        sub: cancelledN == null
+                            ? period
+                            : '${intNum(cancelledN)} ملغي · $period',
                       ),
                     ),
                     SizedBox(
                       width: w,
                       child: StatCard(
                         label: 'متوسط الفاتورة',
-                        value: money(num.tryParse('${r['avg'] ?? 0}')),
+                        value: _moneyOrNA(r['avg']),
                         icon: Icons.trending_up,
                         color: kWarn,
+                        // المقام مكتوب صراحة: نفس عدد الطلبات المكتملة اللي في
+                        // الكارت اللي جنبه، والفترة كمان.
+                        sub: ordersN == null
+                            ? period
+                            : ordersN == 0
+                                ? 'مفيش طلبات مكتملة · $period'
+                                : 'من ${intNum(ordersN)} طلب مكتمل · $period',
                       ),
                     ),
                   ],
@@ -124,7 +151,7 @@ class _ReportsView extends StatelessWidget {
                 title: 'رسوم التوصيل على سحابة',
                 icon: Icons.delivery_dining_outlined,
                 child: Row(children: [
-                  Text(money(num.tryParse('${r['delivery_fees'] ?? 0}')),
+                  Text(_moneyOrNA(r['delivery_fees']),
                       style: const TextStyle(
                           fontSize: 20, fontWeight: FontWeight.w800, color: kMuted)),
                   const SizedBox(width: 10),
