@@ -327,8 +327,9 @@ class _SubscriptionView extends StatelessWidget {
     );
   }
 
-  /// صف دفعة: التاريخ · الاتجاه بالعربي · الطريقة · المرجع، والمبلغ.
-  /// المبلغ بييجي من السيرفر كنص عشري ("250.50") فبيتحوّل هنا صراحةً.
+  /// صف دفعة: سطر أول (التاريخ · الاتجاه · الطريقة) وسطر تاني للمرجع،
+  /// والمبلغ في عمود ثابت. **المرجع مش بيتقص أبدًا** — ده اللي بيتطابق
+  /// مع كشف البنك، فبيلف لسطر جديد لو طال. المبلغ بييجي نص عشري ("250.50").
   Widget _paymentRow(Map<String, dynamic> p) {
     final amount = num.tryParse('${p['amount'] ?? ''}') ?? 0;
     final dirLabel = '${p['direction']}' == 'sahaba_to_merchant'
@@ -342,25 +343,49 @@ class _SubscriptionView extends StatelessWidget {
       _ => '',
     };
     final ref = '${p['reference'] ?? ''}'.trim();
-    final line = [
-      dateOf('${p['paid_at']}'),
-      dirLabel,
+    final head = '${dateOf('${p['paid_at']}')} · $dirLabel';
+    // سطر تاني: الطريقة والمرجع. بيلف لسطر جديد ومابيتقصّش — المرجع هو اللي
+    // بيتطابق مع كشف البنك.
+    final sub = [
       if (method.isNotEmpty) method,
-      if (ref.isNotEmpty) ref,
+      if (ref.isNotEmpty) 'المرجع: $ref',
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.only(top: 5),
-      child: Row(children: [
-        Expanded(
-          child: Text(line,
-              style: const TextStyle(fontSize: 12.5, color: kMuted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-        ),
-        Text(money(amount),
-            style: const TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w600, color: kInk)),
-      ]),
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(head,
+                    style: const TextStyle(fontSize: 12.5, color: kMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                if (sub.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(sub,
+                        style: const TextStyle(fontSize: 12, color: kMuted)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 96,
+            child: Text(money(amount),
+                textAlign: TextAlign.end,
+                maxLines: 1,
+                softWrap: false,
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: kInk)),
+          ),
+        ],
+      ),
     );
   }
 }
