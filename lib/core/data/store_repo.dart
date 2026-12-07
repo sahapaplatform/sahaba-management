@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 
 import '../network/api.dart';
 import '../network/merchant_api.dart';
@@ -468,11 +469,14 @@ class StoreRepo extends ChangeNotifier {
   // كل عملية بتقرا المنيو من السيرفر بعدها، عشان الشاشة تعرض الحقيقة
   // مش نسخة محلية ممكن تختلف عن الباقى.
 
-  Future<void> createCategory(String name, {String? description}) async {
+  Future<void> createCategory(String name,
+      {String? description, String? imageUrl, bool isActive = true}) async {
     await MerchantApi.send('POST', 'merchant/categories', body: {
       'name': name,
+      'is_active': isActive,
       if (description != null && description.trim().isNotEmpty)
         'description': description.trim(),
+      if (imageUrl != null && imageUrl.trim().isNotEmpty) 'image_url': imageUrl.trim(),
     });
     await loadMenu(quiet: true);
   }
@@ -487,29 +491,158 @@ class StoreRepo extends ChangeNotifier {
     await loadMenu(quiet: true);
   }
 
-  Future<void> createItem({
+  /// صنف جديد. لو اتبعتت [groupIds] بتربط الإضافات بالصنف بعد الإنشاء.
+  Future<String?> createItem({
     required String categoryId,
     required String name,
     required num price,
     String? description,
+    String? imageUrl,
+    bool isAvailable = true,
+    List<String> groupIds = const [],
   }) async {
-    await MerchantApi.send('POST', 'merchant/items', body: {
+    final j = await MerchantApi.send('POST', 'merchant/items', body: {
       'category_id': categoryId,
       'name': name,
       'price': price,
+      'is_available': isAvailable,
       if (description != null && description.trim().isNotEmpty)
         'description': description.trim(),
+      if (imageUrl != null && imageUrl.trim().isNotEmpty) 'image_url': imageUrl.trim(),
     });
+    final id = (j['item'] as Map?)?['id'] as String?;
+    if (id != null && groupIds.isNotEmpty) {
+      await MerchantApi.send('PUT', 'merchant/items/$id/modifier-groups',
+          body: {'group_ids': groupIds});
+    }
     await loadMenu(quiet: true);
+    return id;
   }
 
-  Future<void> updateItem(String id, Map<String, dynamic> patch) async {
-    await MerchantApi.send('PATCH', 'merchant/items/$id', body: patch);
+  Future<void> updateItem(String id, Map<String, dynamic> patch,
+      {List<String>? groupIds}) async {
+    if (patch.isNotEmpty) {
+      await MerchantApi.send('PATCH', 'merchant/items/$id', body: patch);
+    }
+    if (groupIds != null) {
+      await MerchantApi.send('PUT', 'merchant/items/$id/modifier-groups',
+          body: {'group_ids': groupIds});
+    }
     await loadMenu(quiet: true);
   }
 
   Future<void> deleteItem(String id) async {
     await MerchantApi.send('DELETE', 'merchant/items/$id');
     await loadMenu(quiet: true);
+  }
+
+  /// ترتيب الأقسام: بيبدّل مكان القسم مع اللى جنبه، وبيعيد ترقيم الكل
+  /// (10، 20، 30…) عشان الأرقام القديمة المتساوية متلخبطش الترتيب.
+  Future<void> moveCategory(String id, int delta) async {
+    final ids = menu.map((c) => '${c['id']}').toList();
+    final i = ids.indexOf(id);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    final t = ids[i];
+    ids[i] = ids[j];
+    ids[j] = t;
+    for (var k = 0; k < ids.length; k++) {
+      await MerchantApi.send('PATCH', 'merchant/categories/${ids[k]}',
+          body: {'sort_order': (k + 1) * 10});
+    }
+    await loadMenu(quiet: true);
+  }
+
+  /// ترتيب صنف جوه قسمه.
+  Future<void> moveItem(String categoryId, String id, int delta) async {
+    final cat = menu.firstWhere((c) => '${c['id']}' == categoryId,
+        orElse: () => <String, dynamic>{});
+    final items = ((cat['items'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final ids = items.map((e) => '${e['id']}').toList();
+    final i = ids.indexOf(id);
+    final j = i + delta;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    final t = ids[i];
+    ids[i] = ids[j];
+    ids[j] = t;
+    for (var k = 0; k < ids.length; k++) {
+      await MerchantApi.send('PATCH', 'merchant/items/${ids[k]}',
+          body: {'sort_order': (k + 1) * 10});
+    }
+    await loadMenu(quiet: true);
+  }
+
+  // ===================== الإضافات =====================
+
+  List<Map<String, dynamic>> addons = [];
+  bool addonsLoading = false;
+  bool addonsError = false;
+
+  Future<void> loadAddons({bool quiet = false}) async {
+    if (!quiet) {
+      addonsLoading = true;
+      addonsError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/modifier-groups');
+      addons = ((j['groups'] as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      addonsError = false;
+    } catch (e) {
+      _fail(e);
+      addonsError = true;
+    } finally {
+      addonsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> createGroup(String name, {num sort = 0}) async {
+    await MerchantApi.send('POST', 'merchant/modifier-groups',
+        body: {'name': name, 'sort_order': sort.toInt()});
+    await loadAddons(quiet: true);
+  }
+
+  Future<void> updateGroup(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/modifier-groups/$id', body: patch);
+    await loadAddons(quiet: true);
+  }
+
+  Future<void> deleteGroup(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/modifier-groups/$id');
+    await loadAddons(quiet: true);
+    await loadMenu(quiet: true);
+  }
+
+  Future<void> createOption(String groupId, String name, num price) async {
+    await MerchantApi.send('POST', 'merchant/modifier-options',
+        body: {'modifier_group_id': groupId, 'name': name, 'price': price});
+    await loadAddons(quiet: true);
+  }
+
+  Future<void> updateOption(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/modifier-options/$id', body: patch);
+    await loadAddons(quiet: true);
+  }
+
+  Future<void> deleteOption(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/modifier-options/$id');
+    await loadAddons(quiet: true);
+  }
+
+  /// بيرفع صورة ويرجّع رابطها العام. الرفع نفسه بيروح على التخزين مباشرة
+  /// برابط موقّع، فالصورة الكبيرة مابتعديش على الدالة.
+  Future<String> uploadImage(String kind, String ext, List<int> bytes) async {
+    final j = await MerchantApi.send('POST', 'merchant/uploads',
+        body: {'kind': kind, 'ext': ext});
+    final r = await http.put(Uri.parse('${j['upload_url']}'),
+        headers: {'content-type': '${j['content_type']}', 'x-upsert': 'true'},
+        body: bytes);
+    if (r.statusCode >= 300) throw ApiError(r.statusCode, 'UPLOAD_FAILED');
+    return '${j['public_url']}';
   }
 }

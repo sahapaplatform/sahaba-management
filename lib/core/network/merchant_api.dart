@@ -23,7 +23,9 @@ class MerchantApi {
         base: Config.merchantBase,
       );
     } on ApiError catch (e) {
-      if (e.status == 404) available = false;
+      // 404 من مسار مش موجود = الدالة لسه مش منشورة. أما NOT_FOUND فمعناها
+      // العنصر نفسه مش موجود (صنف اتحذف مثلاً) ومالهاش علاقة بالخدمة.
+      if (e.status == 404 && e.code != 'NOT_FOUND') available = false;
       rethrow;
     }
   }

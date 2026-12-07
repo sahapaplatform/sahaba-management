@@ -29,6 +29,7 @@ class FakeServer {
       ],
     },
   ];
+  final groups = <Map<String, dynamic>>[];
   final calls = <String>[];
   int _seq = 100;
 
@@ -41,6 +42,9 @@ class FakeServer {
 
         if (req.method == 'GET' && p.endsWith('/menu')) {
           return _ok({'categories': cats});
+        }
+        if (req.method == 'GET' && p.endsWith('/modifier-groups')) {
+          return _ok({'groups': groups});
         }
 
         // الأقسام
@@ -158,7 +162,7 @@ void main() {
 
   testWidgets('إضافة صنف لقسم', (t) async {
     await _pump(t, srv);
-    await t.tap(find.byIcon(Icons.add_circle_outline));
+    await t.tap(find.text('صنف جديد'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(1), 'طرب');
     await t.enterText(find.byType(TextField).at(2), '95');
@@ -174,7 +178,7 @@ void main() {
 
   testWidgets('سعر فاضى مابيبعتش للسيرفر', (t) async {
     await _pump(t, srv);
-    await t.tap(find.byIcon(Icons.add_circle_outline));
+    await t.tap(find.text('صنف جديد'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(1), 'طرب');
     await t.tap(find.text('إضافة الصنف'));
@@ -186,12 +190,10 @@ void main() {
 
   testWidgets('تعديل صنف: السعر والاتاحة', (t) async {
     await _pump(t, srv);
-    await t.tap(find.text('كفتة'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('تعديل'));
+    await t.tap(find.text('تعديل').first);
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).at(2), '150');
-    await t.tap(find.byType(Switch));
+    await t.tap(find.byType(Switch).last);
     await t.pumpAndSettle();
     await t.tap(find.text('حفظ'));
     await t.pumpAndSettle();
@@ -205,9 +207,7 @@ void main() {
 
   testWidgets('حذف صنف بعد تأكيد', (t) async {
     await _pump(t, srv);
-    await t.tap(find.text('كفتة'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('حذف'));
+    await t.tap(find.text('حذف').first);
     await t.pumpAndSettle();
     expect(find.text('حذف صنف «كفتة»؟'), findsOneWidget);
     await t.tap(find.text('حذف الصنف'));
@@ -219,7 +219,7 @@ void main() {
 
   testWidgets('حذف قسم بيحذر لو فيه أصناف', (t) async {
     await _pump(t, srv);
-    await t.tap(find.byIcon(Icons.delete_outline).first);
+    await t.tap(find.text('حذف القسم').first);
     await t.pumpAndSettle();
     expect(find.text('حذف قسم «المشويات»؟'), findsOneWidget);
     expect(find.textContaining('فيه 1 صنف'), findsOneWidget);

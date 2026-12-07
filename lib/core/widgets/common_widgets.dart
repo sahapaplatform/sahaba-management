@@ -270,30 +270,40 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(this.title,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kInk)),
+        if (sub != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(sub!, style: const TextStyle(fontSize: 12.5, color: kMuted)),
+          ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w800, color: kInk)),
-                if (sub != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(sub!,
-                        style: const TextStyle(fontSize: 12.5, color: kMuted)),
-                  ),
-              ],
-            ),
-          ),
-          ...actions,
-        ],
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        // على الموبايل الأزرار بتنزل تحت العنوان سطر لوحدها بدل ما تتزاحم
+        if (actions.isNotEmpty && box.maxWidth < 620) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: title),
+            ...actions,
+          ],
+        );
+      }),
     );
   }
 }
