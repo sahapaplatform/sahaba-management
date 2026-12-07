@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
 
@@ -52,7 +53,7 @@ class _AvailabilityPageState extends State<AvailabilityPage> {
           children: [
             PageHeader(
               title: 'الإيقاف والإخفاء',
-              sub: total == 0 ? '' : '$stopped موقوف من $total صنف',
+              sub: total == 0 ? '' : 'موقوف $stopped من ${itemsCount(total)}',
               actions: [
                 OutlinedButton.icon(
                   onPressed: () => repo.loadItems(),
@@ -75,7 +76,7 @@ class _AvailabilityPageState extends State<AvailabilityPage> {
                     title: c.key,
                     icon: Icons.category_outlined,
                     actions: [
-                      Text('${c.value.length} صنف',
+                      Text(itemsCount(c.value.length),
                           style: const TextStyle(fontSize: 12, color: kMuted)),
                     ],
                     child: Column(

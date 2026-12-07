@@ -34,15 +34,31 @@ String timeOf(String? iso) {
   return d == null ? '—' : _time.format(d);
 }
 
-/// «من كام يوم» بالعربي المختصر.
+/// مفرد/مثنى/جمع بالعربي المصري: 1 دقيقة، دقيقتين، 5 دقايق، 15 دقيقة.
+String _unit(int n, String one, String two, String many) {
+  if (n == 1) return one;
+  if (n == 2) return two;
+  if (n <= 10) return '$n $many';
+  return '$n $one';
+}
+
+/// عدد الأصناف بالعربي الصح: صنف واحد، صنفين، 3 أصناف، 15 صنف.
+String itemsCount(int n) {
+  if (n == 1) return 'صنف واحد';
+  if (n == 2) return 'صنفين';
+  if (n <= 10) return '$n أصناف';
+  return '$n صنف';
+}
+
+/// «قبل كام» بالعربي المختصر.
 String ago(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '—';
   final diff = DateTime.now().difference(d);
   if (diff.inMinutes < 1) return 'دلوقتى';
-  if (diff.inMinutes < 60) return 'من ${diff.inMinutes} دقيقة';
-  if (diff.inHours < 24) return 'من ${diff.inHours} ساعة';
-  return 'من ${diff.inDays} يوم';
+  if (diff.inMinutes < 60) return 'قبل ${_unit(diff.inMinutes, 'دقيقة', 'دقيقتين', 'دقايق')}';
+  if (diff.inHours < 24) return 'قبل ${_unit(diff.inHours, 'ساعة', 'ساعتين', 'ساعات')}';
+  return 'قبل ${_unit(diff.inDays, 'يوم', 'يومين', 'أيام')}';
 }
 
 /// 14:30 → ٢:٣٠ م

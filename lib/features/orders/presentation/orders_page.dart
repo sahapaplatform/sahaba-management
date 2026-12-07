@@ -249,7 +249,7 @@ class _OrderCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: kMuted)),
                 ),
-                Text('$count صنف • ${ago('${o['created_at']}')}',
+                Text('${itemsCount(count)} • ${ago('${o['created_at']}')}',
                     style: const TextStyle(fontSize: 11.5, color: kMuted)),
               ]),
               if (step != null || canCancel(o)) ...[

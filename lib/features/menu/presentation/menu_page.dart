@@ -43,7 +43,7 @@ class _MenuPageState extends State<MenuPage> {
           children: [
             PageHeader(
               title: 'المنيو',
-              sub: '${cats.length} قسم • ${cats.fold<int>(0, (a, c) => a + ((c['items'] as List?)?.length ?? 0))} صنف',
+              sub: '${cats.length} قسم • ${itemsCount(cats.fold<int>(0, (a, c) => a + ((c['items'] as List?)?.length ?? 0)))}',
               actions: [
                 OutlinedButton.icon(
                   onPressed: () => repo.loadMenu(),
@@ -119,7 +119,7 @@ class _CategoryCard extends StatelessWidget {
       title: '${cat['name']}',
       icon: Icons.category_outlined,
       actions: [
-        Text('${items.length} صنف', style: const TextStyle(fontSize: 12, color: kMuted)),
+        Text(itemsCount(items.length), style: const TextStyle(fontSize: 12, color: kMuted)),
       ],
       child: Column(
         children: [
