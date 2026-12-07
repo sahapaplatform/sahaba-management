@@ -31,13 +31,23 @@ class SectionCard extends StatelessWidget {
                 Icon(icon, size: 19, color: kBrand),
                 const SizedBox(width: 8),
               ],
-              Text(title,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kInk)),
-              if (tip != null) ...[
-                const SizedBox(width: 6),
-                InfoTip(tip!),
-              ],
-              const Spacer(),
+              // العنوان بياخد المساحة الفاضية والنص الطويل بيتقصّر بـ(…) بدل
+              // ما الصف يفيض على العرض الضيق. على العرض الواسع الشكل زي ما هو.
+              Expanded(
+                child: Row(children: [
+                  Flexible(
+                    child: Text(title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800, color: kInk)),
+                  ),
+                  if (tip != null) ...[
+                    const SizedBox(width: 6),
+                    InfoTip(tip!),
+                  ],
+                ]),
+              ),
               ...actions,
             ]),
             const SizedBox(height: 12),

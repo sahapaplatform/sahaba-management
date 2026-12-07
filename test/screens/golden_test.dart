@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -23,6 +21,7 @@ import 'package:sahaba_merchant/features/store/presentation/store_page.dart';
 import 'package:sahaba_merchant/features/subscription/presentation/subscription_page.dart';
 
 import 'fake_server.dart';
+import 'test_fonts.dart';
 
 /// لقطات الشاشات (golden): كل شاشة بتترسم بنفس البيانات الوهمية قبل وبعد
 /// إعادة تنظيم الكود، فالمقارنة بتوريك أى فرق بصري.
@@ -32,97 +31,10 @@ import 'fake_server.dart';
 ///
 /// الخطوط (Cairo + أيقونات Material) بتتحمّل من ملفات المشروع، عشان العربي
 /// يترسم صح مش مربعات.
-Future<void> _loadFonts() async {
-  const files = [
-    'Cairo-Regular.ttf',
-    'Cairo-SemiBold.ttf',
-    'Cairo-Bold.ttf',
-    'Cairo-ExtraBold.ttf',
-  ];
-  Future<void> family(String name) async {
-    final loader = FontLoader(name);
-    for (final f in files) {
-      final bytes = File('assets/fonts/$f').readAsBytesSync();
-      loader.addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
-    }
-    await loader.load();
-  }
-
-  // Cairo نفسه، وكذلك أسماء الخطوط الاحتياطية في الثيم: أي ستايل من غير
-  // عائلة (زي نص الأزرار) بيرجع لخط النظام، وفي الاختبارات مفيش خط عربي —
-  // فبنسجّل Cairo تحت نفس الأسماء عشان اللقطات تبان زي التطبيق.
-  for (final name in const ['Cairo', 'Roboto', 'Noto Sans Arabic', 'Segoe UI']) {
-    await family(name);
-  }
-
-  // أيقونات Material من الـSDK نفسه، وإلا الأيقونات بتطلع مربعات.
-  final root = Platform.environment['FLUTTER_ROOT'] ?? _guessFlutterRoot();
-  final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-  if (icons.existsSync()) {
-    final loader = FontLoader('MaterialIcons');
-    loader.addFont(Future.value(ByteData.view(
-        Uint8List.fromList(icons.readAsBytesSync()).buffer)));
-    await loader.load();
-  }
-}
-
-String _guessFlutterRoot() {
-  final exe = Platform.resolvedExecutable; // .../flutter/bin/cache/dart-sdk/bin/dart
-  var dir = Directory(exe).parent;
-  for (var i = 0; i < 8; i++) {
-    if (Directory('${dir.path}/bin/cache/artifacts').existsSync()) return dir.path;
-    dir = dir.parent;
-  }
-  return dir.path;
-}
-
-/// الثيم في الاختبارات: نفس ثيم التطبيق بالحرف، بس عائلة الخط بتتحدد صريح
-/// في ستايلات الأزرار والشارات. في التطبيق الحقيقي الستايلات دي من غير عائلة
-/// فبتاخد خط النظام، وفي الاختبار مفيش خط نظام عربي فبتطلع مربعات.
-ThemeData _testTheme() {
-  final t = buildTheme();
-  const f = 'Cairo';
-  return t.copyWith(
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        textStyle: const TextStyle(
-            fontSize: 14.5, fontWeight: FontWeight.w700, fontFamily: f),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        textStyle: const TextStyle(
-            fontSize: 14.5, fontWeight: FontWeight.w700, fontFamily: f),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        textStyle: const TextStyle(
-            fontSize: 14.5, fontWeight: FontWeight.w700, fontFamily: f),
-      ),
-    ),
-    chipTheme: t.chipTheme.copyWith(
-      labelStyle: const TextStyle(
-          fontSize: 12, fontWeight: FontWeight.w600, fontFamily: f, color: kInk),
-    ),
-    appBarTheme: t.appBarTheme.copyWith(
-      titleTextStyle: const TextStyle(
-          fontSize: 18, fontWeight: FontWeight.w800, fontFamily: f, color: kInk),
-    ),
-  );
-}
-
-const _sizes = <String, Size>{
-  'desktop': Size(1280, 900),
-  'mobile': Size(390, 844),
-};
-
-/// الشاشة جوه هيكل اللوحة: على الديسكتوب قايمة جانبية + المحتوى (زي shell)،
-/// وعلى الموبايل الشاشة لوحدها (زي الـdrawer في التطبيق الحقيقي).
 Widget _inShell(Widget page, {int current = 1, Size size = const Size(1280, 900)}) {
   final wide = size.width >= 980;
   return MaterialApp(
-    theme: _testTheme(),
+    theme: testTheme(),
     scrollBehavior: const AppScrollBehavior(),
     locale: const Locale('ar', 'EG'),
     supportedLocales: const [Locale('ar', 'EG')],
@@ -152,7 +64,7 @@ Widget _inShell(Widget page, {int current = 1, Size size = const Size(1280, 900)
 }
 
 Widget _plain(Widget page) => MaterialApp(
-      theme: _testTheme(),
+      theme: testTheme(),
       locale: const Locale('ar', 'EG'),
       supportedLocales: const [Locale('ar', 'EG')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -175,7 +87,7 @@ Future<void> _pump(
     await tester.pump(const Duration(milliseconds: 120));
     // بعض الشاشات فيها overflow قديم على عرض 390 (مش من شغل إعادة التنظيم).
     // بنصفّي الاستثناء عشان اللقطة تتاخد زي ما الشاشة بترسم بالظبط.
-    while (tester.takeException() != null) {}
+    // مفيش تجاهل للاستثناءات: أي overflow أو خطأ في البناء بيفشل اللقطة.
   }
 }
 
@@ -222,12 +134,17 @@ class _ClockLineComparator extends LocalFileComparator {
   }
 }
 
+const _sizes = <String, Size>{
+  'desktop': Size(1280, 900),
+  'mobile': Size(390, 844),
+};
+
 void main() {
   setUpAll(() async {
     final base = goldenFileComparator as LocalFileComparator;
     goldenFileComparator = _ClockLineComparator(base.basedir.resolve('screens/'));
     await initializeDateFormatting('ar');
-    await _loadFonts();
+    await loadTestFonts();
   });
 
   final pages = <String, Widget Function()>{
