@@ -152,7 +152,7 @@ class StoreRepo extends ChangeNotifier {
   Future<void> setOrderStatus(String id, String status, {String? reason}) async {
     // تغيير الحالة بقى على دالة اللوحة (توكن merchant) — دالة api مش بتقبل توكن اللوحة.
     await MerchantApi.send('PATCH', 'merchant/orders/$id/status',
-        body: {'status': status, if (reason != null) 'reason': reason});
+        body: {'status': status, 'reason': ?reason});
     await loadOrders(quiet: true);
   }
 
