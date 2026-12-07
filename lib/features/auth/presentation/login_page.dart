@@ -84,6 +84,7 @@ class _LoginFormState extends State<_LoginForm> {
                               onPressed: cubit.toggleObscure,
                             ),
                           ),
+                          onChanged: (_) => cubit.clearError(),
                           onSubmitted: (_) => cubit.submit(_code.text),
                         ),
                         const SizedBox(height: 16),
