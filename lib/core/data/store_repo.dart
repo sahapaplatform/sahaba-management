@@ -29,7 +29,7 @@ class StoreRepo extends ChangeNotifier {
   bool menuLoading = false;
   bool menuError = false;
 
-  // ---------- الحسابات ----------
+  // ---------- الاشتراك والفواتير ----------
   Map<String, dynamic>? subscription;
   Map<String, dynamic>? billing;
   bool accountsLoading = false;
@@ -74,8 +74,6 @@ class StoreRepo extends ChangeNotifier {
       (onExpired ?? Api.onAuthExpired)?.call();
     }
   }
-
-  Map<String, dynamic>? _account;
 
   VoidCallback? onExpired;
 
@@ -283,6 +281,8 @@ class StoreRepo extends ChangeNotifier {
 
   // ===================== الاشتراك والحسابات =====================
 
+  Map<String, dynamic>? _account;
+
   Future<void> loadAccounts({bool quiet = false}) async {
     if (!quiet) {
       accountsLoading = true;
@@ -339,35 +339,6 @@ class StoreRepo extends ChangeNotifier {
   }
 
   // ===================== المناديب =====================
-
-  // ===================== حالة الحساب =====================
-  Map<String, dynamic>? account;
-  bool accountLoading = false;
-
-  bool get accountExpired => account?['expired'] == true;
-  bool get accountDue => account?['due'] == true;
-  bool get accountBlocked => accountExpired || accountDue;
-  bool get canRequestAds => account?['can_request_ads'] != false;
-  String? get supportWhatsApp {
-    final v = '${account?['support_whatsapp'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
-    return v.isEmpty ? null : v;
-  }
-
-  /// حالة الاشتراك والمستحقات: قراءة بس، ولو النداء فشل الشاشات بتفضل شغالة.
-  Future<void> loadAccount({bool quiet = false}) async {
-    if (!quiet) {
-      accountLoading = true;
-      notifyListeners();
-    }
-    try {
-      account = await MerchantApi.get('merchant/account');
-    } catch (_) {
-      // مش حاجز: الشاشة بتشتغل من غير الشريط.
-    } finally {
-      accountLoading = false;
-      notifyListeners();
-    }
-  }
 
   // ===================== إعدادات المتجر =====================
   Future<void> loadStore({bool quiet = false}) async {

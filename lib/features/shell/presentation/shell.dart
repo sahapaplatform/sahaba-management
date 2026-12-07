@@ -5,6 +5,7 @@ import '../../../app/routes.dart';
 import '../../../core/data/store_repo.dart';
 import '../../../core/platform/route_url.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../account/domain/account_repo.dart';
 import '../state/account_cubit.dart';
 import '../state/account_state.dart';
 import '../state/shell_cubit.dart';
@@ -22,7 +23,7 @@ class Shell extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => ShellCubit(StoreRepo.i)..init()),
-        BlocProvider(create: (_) => AccountCubit(StoreRepo.i)..load()),
+        BlocProvider(create: (_) => AccountCubit(AccountRepo.i)..load()),
       ],
       child: _ShellView(storeName: storeName),
     );
