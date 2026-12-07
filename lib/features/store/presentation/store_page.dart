@@ -1,36 +1,50 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/session.dart';
-import '../../../core/data/store_repo.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/open_link.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/store_settings_repo.dart';
+import '../state/store_cubit.dart';
+import '../state/store_state.dart';
 import '../../../core/widgets/feedback.dart';
 
 /// إعدادات المتجر: الاسم والتليفون والعنوان.
 /// التعديل من إدارة سحابة (الأدمن) فقط — قرار أحمد 2026-12-07. الاستثناء
 /// الوحيد: التاجر يقدر يملا خانة فاضية (متجر جديد لسه ماتظبطش)، والسيرفر
 /// بيرفض أى تعديل على خانة مليانة أصلاً.
-class StorePage extends StatefulWidget {
+class StorePage extends StatelessWidget {
   const StorePage({super.key});
+
   @override
-  State<StorePage> createState() => _StorePageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => StoreSettingsCubit(StoreSettingsRepo())..start(),
+      child: const _StoreView(),
+    );
+  }
 }
 
-class _StorePageState extends State<StorePage> {
-  final repo = StoreRepo.i;
+class _StoreView extends StatefulWidget {
+  const _StoreView();
+
+  @override
+  State<_StoreView> createState() => _StoreViewState();
+}
+
+class _StoreViewState extends State<_StoreView> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _address = TextEditingController();
-  bool _saving = false;
 
   @override
-  void initState() {
-    super.initState();
-    repo.loadStore();
-    // رقم الدعم جوه شاشة الحساب؛ بنجيبه هنا كمان عشان زرار الواتساب.
-    repo.loadAccount(quiet: true);
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    _address.dispose();
+    super.dispose();
   }
 
   static bool _blank(Object? v) => '${v ?? ''}'.trim().isEmpty;
@@ -42,7 +56,8 @@ class _StorePageState extends State<StorePage> {
 
   /// بيبعت الخانات الناقصة بس — أى خانة مليانة مابتتبعتش خالص.
   Future<void> _saveMissing() async {
-    final s = repo.storeInfo;
+    final cubit = context.read<StoreSettingsCubit>();
+    final s = cubit.state.info;
     if (s == null) return;
     final patch = <String, String>{};
     if (_blank(s['name']) && _name.text.trim().isNotEmpty) {
@@ -58,23 +73,17 @@ class _StorePageState extends State<StorePage> {
       toast(context, 'اكتب البيانات الناقصة الأول');
       return;
     }
-    setState(() => _saving = true);
-    try {
-      await repo.fillStoreFields(patch);
-      if (mounted) toast(context, 'البيانات اتحفظت');
-    } catch (_) {
-      if (mounted) toast(context, 'مقدرناش نحفظ، جرّب تاني', error: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    final ok = await cubit.fill(patch);
+    if (!mounted) return;
+    toast(context, ok ? 'البيانات اتحفظت' : 'مقدرناش نحفظ، جرّب تاني', error: !ok);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final s = repo.storeInfo;
+    final cubit = context.read<StoreSettingsCubit>();
+    return BlocBuilder<StoreSettingsCubit, StoreSettingsState>(
+      builder: (context, state) {
+        final s = state.info;
         final hasMissing = s != null &&
             (_blank(s['name']) || _blank(s['phone']) || _blank(s['address']));
         return ListView(
@@ -86,8 +95,8 @@ class _StorePageState extends State<StorePage> {
               actions: [
                 if (MerchantApi.available && hasMissing)
                   FilledButton(
-                    onPressed: _saving ? null : _saveMissing,
-                    child: _saving
+                    onPressed: state.saving ? null : _saveMissing,
+                    child: state.saving
                         ? const SizedBox(
                             width: 16,
                             height: 16,
@@ -104,14 +113,14 @@ class _StorePageState extends State<StorePage> {
                   children: [
                     _kv('اسم المتجر', _v(Session.i.store?['name'])),
                     const SizedBox(height: 10),
-                    _AdminOnlyNote(phone: repo.supportWhatsApp),
+                    _AdminOnlyNote(phone: state.supportPhone),
                   ],
                 ),
               )
-            else if (repo.storeLoading && s == null)
+            else if (state.loading && s == null)
               const Loader()
-            else if (repo.storeError && s == null)
-              ErrorBox(onRetry: repo.loadStore)
+            else if (state.error && s == null)
+              ErrorBox(onRetry: cubit.refresh)
             else if (s != null) ...[
               SectionCard(
                 title: 'البيانات الأساسية',
@@ -132,7 +141,7 @@ class _StorePageState extends State<StorePage> {
                     else
                       _kv('العنوان', _v(s['address'])),
                     const SizedBox(height: 10),
-                    _AdminOnlyNote(phone: repo.supportWhatsApp),
+                    _AdminOnlyNote(phone: state.supportPhone),
                   ],
                 ),
               ),
