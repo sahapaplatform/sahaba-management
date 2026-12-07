@@ -6,7 +6,8 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 
 /// الاشتراك والفواتير: الباقة الحالية، استهلاك سقف الطلبات، والمستحق الشهرى
-/// بحركاته. لو الأدمن قافل كارت الحسابات، القسم كله بيختفى زى تطبيق الاستقبال.
+/// بحركاته. الكروت دى ثابتة فى لوحة التاجر مهما كانت إعدادات الإخفاء — الإخفاء
+/// بيخص تطبيق العميل/الاستقبال بس (قرار أحمد 2026-12-07).
 class SubscriptionPage extends StatefulWidget {
   const SubscriptionPage({super.key});
   @override
@@ -59,16 +60,6 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             ),
             if (repo.accountsLoading && s == null && b == null)
               const Loader()
-            else if (repo.accountsHidden)
-              const SectionCard(
-                title: 'الحسابات',
-                icon: Icons.receipt_long_outlined,
-                child: EmptyState(
-                  icon: Icons.visibility_off_outlined,
-                  text: 'كارت الحسابات مش ظاهر لمتجرك',
-                  sub: 'المنصة مخفية عنك الحسابات. لو محتاج تعرف المستحق، كلّم الدعم.',
-                ),
-              )
             else if (repo.accountsError && s == null)
               ErrorBox(onRetry: repo.loadAccounts)
             else ...[

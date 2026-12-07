@@ -18,7 +18,6 @@ class ApiError implements Exception {
 
   bool get isAuth => status == 401;
   bool get isDeactivated => code == 'STORE_DEACTIVATED';
-  bool get accountsHidden => code == 'STORE_ACCOUNTS_HIDDEN';
 
   @override
   String toString() => 'ApiError($status, $code)';
