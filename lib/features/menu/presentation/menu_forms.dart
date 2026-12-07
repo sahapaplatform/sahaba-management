@@ -328,9 +328,10 @@ Future<void> editItemSheet(BuildContext context, Map<String, dynamic> it) async 
   final img = TextEditingController(text: '${it['image_url'] ?? ''}');
   var available = it['is_available'] != false;
   final groups = StoreRepo.i.addons;
-  final selected = <String>{
+  final before = <String>{
     for (final g in ((it['modifier_groups'] as List?) ?? const [])) '${(g as Map)['id']}'
   };
+  final selected = <String>{...before};
   String? err;
   StateSetter? refresh;
 
@@ -393,7 +394,11 @@ Future<void> editItemSheet(BuildContext context, Map<String, dynamic> it) async 
           'description': desc.text.trim(),
           'image_url': img.text.trim(),
           'is_available': available,
-        }, groupIds: selected.toList());
+        },
+            // مابنبعتش الربط غير لو اتغيّر فعلاً
+            groupIds: (selected.length == before.length && selected.containsAll(before))
+                ? null
+                : selected.toList());
         if (context.mounted) toast(context, 'اتعدل الصنف');
         return true;
       } catch (e) {
