@@ -168,7 +168,9 @@ class _AdsView extends StatelessWidget {
         final d = state.ads ?? {};
         final campaigns = ((d['campaigns'] as List?) ?? const []);
         final requests = ((d['requests'] as List?) ?? const []);
-        final balance = num.tryParse('${d['balance'] ?? 0}') ?? 0;
+        // رصيد الإعلانات رقم فلوس من السيرفر: المفتاح الناقص = «مش متاح»
+        // مش صفر (نفس قاعدة كارت الحسابات والتقارير).
+        final balance = num.tryParse('${d['balance']}');
 
         return ListView(
           padding: const EdgeInsets.all(18),
@@ -209,7 +211,8 @@ class _AdsView extends StatelessWidget {
                 title: 'الحملات',
                 icon: Icons.campaign_outlined,
                 actions: [
-                  Pill('رصيد ${money(balance)}', balance > 0 ? kBrand : kMuted),
+                  Pill(balance == null ? 'الرصيد: مش متاح' : 'رصيد ${money(balance)}',
+                      (balance ?? 0) > 0 ? kBrand : kMuted),
                 ],
                 child: campaigns.isEmpty
                     ? const EmptyState(
