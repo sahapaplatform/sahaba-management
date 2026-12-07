@@ -39,6 +39,12 @@ final List<AppRoute> appRoutes = [
   AppRoute('store', 'إعدادات المتجر', 'الإعدادات', Icons.storefront_outlined, () => const StorePage()),
 ];
 
+/// الشاشات اللى تظهر للتاجر فى القايمة. تبويب «الإعلانات» بيظهر بس لما
+/// الإعلانات تكون مفعّلة للمتجر — كلام أحمد: التبويب الظاهر معناه الإعلان
+/// مفتوح، واللى مش ظاهر معناه مش متفعّل.
+List<AppRoute> visibleRoutes({required bool adsEnabled}) =>
+    appRoutes.where((r) => r.path != 'ads' || adsEnabled).toList();
+
 int routeIndex(String? path) {
   final k = appRoutes.indexWhere((r) => r.path == path);
   return k < 0 ? 0 : k;

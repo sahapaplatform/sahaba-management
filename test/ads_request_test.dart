@@ -14,6 +14,12 @@ class AdsFakeServer {
   final calls = <String>[];
   final campaigns = <Map<String, dynamic>>[];
 
+  /// لو متظبط، POST /ads/request بيرجع الخطأ ده بدل ما ينشئ حملة.
+  /// failStatus = -1 معناه انقطاع نت (مفيش رد أصلاً).
+  int? failStatus;
+  String? failCode;
+  String? failMessage;
+
   http.Client client() => MockClient((req) async {
         final p = req.url.path;
         calls.add('${req.method} $p ${req.body}');
@@ -34,6 +40,13 @@ class AdsFakeServer {
           });
         }
         if (req.method == 'POST' && p.endsWith('/ads/request')) {
+          if (failStatus == -1) throw http.ClientException('network down');
+          if (failStatus != null) {
+            return _ok({
+              'error': failCode,
+              if (failMessage != null) 'message': failMessage,
+            }, failStatus!);
+          }
           final body = Map<String, dynamic>.from(jsonDecode(req.body) as Map);
           final c = <String, dynamic>{
             'id': 'k1',
@@ -111,5 +124,67 @@ void main() {
     final post = _requestCall(srv);
     expect(post.contains('"category_id":"c1"'), isTrue);
     expect(post.contains('"category_id":null'), isFalse);
+  });
+
+  Future<void> submitExpecting(WidgetTester t, String expected) async {
+    await _openSheet(t);
+    await t.tap(find.text('ابعت الطلب'));
+    await t.pumpAndSettle();
+    expect(find.text(expected), findsOneWidget);
+    // الفورم فضل مفتوح، فالتاجر يقدر يصلّح ويبعت تانى
+    expect(find.text('ابعت الطلب'), findsOneWidget);
+  }
+
+  testWidgets('ADS_NOT_ENABLED: رسالة عربية واضحة مش فشل ساكت', (t) async {
+    srv.failStatus = 409;
+    srv.failCode = 'ADS_NOT_ENABLED';
+    await submitExpecting(t, 'الإعلانات مش مفعّلة لمتجرك، كلّم الدعم.');
+    expect(srv.campaigns, isEmpty);
+    expect(find.text('مفيش طلبات'), findsOneWidget);
+  });
+
+  testWidgets('المتجر الموقوف: بنعرض رسالة السيرفر نفسها', (t) async {
+    srv.failStatus = 403;
+    srv.failCode = 'STORE_DEACTIVATED';
+    srv.failMessage = 'المتجر موقوف حاليًا عن العمل، مش هيستقبل طلبات. تواصل مع الدعم.';
+    await submitExpecting(
+        t, 'المتجر موقوف حاليًا عن العمل، مش هيستقبل طلبات. تواصل مع الدعم.');
+  });
+
+  testWidgets('كود مش معروف من غير رسالة: بنعرض الكود بدل «حدث خطأ»', (t) async {
+    srv.failStatus = 409;
+    srv.failCode = 'SOMETHING_NEW';
+    await submitExpecting(t, 'مقدرناش نبعت الطلب (كود الخطأ: SOMETHING_NEW)');
+  });
+
+  testWidgets('انقطاع نت: رسالة عامة مفهومة', (t) async {
+    srv.failStatus = -1;
+    await submitExpecting(t, 'مقدرناش نبعت الطلب، اتأكد من النت وجرّب تاني');
+  });
+
+  test('كل كود معروف ليه رسالته', () {
+    String msg(String code, [int status = 400, String? server]) =>
+        adsRequestError(ApiError(status, code, server));
+    expect(msg('ADS_NOT_ENABLED', 409), 'الإعلانات مش مفعّلة لمتجرك، كلّم الدعم.');
+    expect(msg('ACCOUNT_EXPIRED', 403),
+        'اشتراك المتجر منتهى، جدّده الأول وبعدها ابعت طلب إعلان.');
+    expect(msg('ACCOUNT_DUE', 403),
+        'عليك مستحقات متأخرة، سدّدها الأول وبعدها ابعت طلب إعلان.');
+    expect(msg('ADS_MIN_DAYS', 422), 'عدد الأيام أقل من الحد الأدنى اللى بتقبله المنصة.');
+    expect(msg('CATEGORY_NOT_FOR_STORE', 422),
+        'التصنيف اللى اخترته مش تابع لمتجرك، اختار تصنيف تانى.');
+    expect(msg('CATEGORY_NOT_FOUND', 404),
+        'التصنيف اللى اخترته مش موجود، اختار تصنيف تانى.');
+    expect(msg('INVALID_REQUEST', 400),
+        'البيانات مش مظبوطة، راجع عدد الأيام والتصنيف وجرّب تانى.');
+    expect(msg('TOO_MANY_ATTEMPTS', 429), 'حاولت كتير فى وقت قصير، استنى شوية وجرّب تانى.');
+    expect(msg('UNAUTHENTICATED', 401), 'الجلسة انتهت، سجّل دخول تانى.');
+    expect(msg('INTERNAL', 500), 'السيرفر مشغول، جرّب بعد شوية.');
+    // السيرفر بعت رسالة عربية: بنستخدمها زى ما هى
+    expect(msg('STORE_ACCOUNTS_HIDDEN', 403, 'كارت الحسابات متوقف للمتجر ده.'),
+        'كارت الحسابات متوقف للمتجر ده.');
+    // مش ApiError (نت مقطوع)
+    expect(adsRequestError(Exception('x')),
+        'مقدرناش نبعت الطلب، اتأكد من النت وجرّب تاني');
   });
 }

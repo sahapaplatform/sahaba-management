@@ -1,11 +1,49 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/store_repo.dart';
+import '../../../core/network/api.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+
+/// رسالة عربية واضحة لكل خطأ بيرجع من POST merchant/ads/request.
+/// القاعدة: التاجر لازم يعرف بالظبط إيه المشكلة. الكود المعروف ليه رسالة
+/// ثابتة، والكود اللى مش معروف بنعرض رسالة السيرفر لو بعت واحدة، وإلا الكود
+/// نفسه — عشان مايبقاش فيه فشل ساكت ولا «حدث خطأ» والسيرفر قال السبب.
+String adsRequestError(Object e) {
+  if (e is! ApiError) return 'مقدرناش نبعت الطلب، اتأكد من النت وجرّب تاني';
+  final ApiError err = e;
+  switch (err.code) {
+    case 'ADS_NOT_ENABLED':
+      return 'الإعلانات مش مفعّلة لمتجرك، كلّم الدعم.';
+    case 'ACCOUNT_EXPIRED':
+      return 'اشتراك المتجر منتهى، جدّده الأول وبعدها ابعت طلب إعلان.';
+    case 'ACCOUNT_DUE':
+      return 'عليك مستحقات متأخرة، سدّدها الأول وبعدها ابعت طلب إعلان.';
+    case 'ADS_MIN_DAYS':
+      return 'عدد الأيام أقل من الحد الأدنى اللى بتقبله المنصة.';
+    case 'CATEGORY_NOT_FOR_STORE':
+      return 'التصنيف اللى اخترته مش تابع لمتجرك، اختار تصنيف تانى.';
+    case 'CATEGORY_NOT_FOUND':
+      return 'التصنيف اللى اخترته مش موجود، اختار تصنيف تانى.';
+    case 'INVALID_REQUEST':
+      return 'البيانات مش مظبوطة، راجع عدد الأيام والتصنيف وجرّب تانى.';
+    case 'TOO_MANY_ATTEMPTS':
+      return 'حاولت كتير فى وقت قصير، استنى شوية وجرّب تانى.';
+    case 'UNAUTHENTICATED':
+      return 'الجلسة انتهت، سجّل دخول تانى.';
+    case 'INTERNAL':
+    case 'UPSTREAM_TIMEOUT':
+      return 'السيرفر مشغول، جرّب بعد شوية.';
+  }
+  final m = err.message?.trim();
+  if (m != null && m.isNotEmpty) return m;
+  if (err.status >= 500) return 'السيرفر مشغول، جرّب بعد شوية.';
+  final codeText = err.code.isEmpty ? '${err.status}' : err.code;
+  return 'مقدرناش نبعت الطلب (كود الخطأ: $codeText)';
+}
 
 /// الإعلانات: التاجر بيطلب إعلان من لوحته، والمنصة بتوافق من اللوحة الأم.
 /// الدفع برة النظام (تحويل/كاش) — مفيش أى فلوس بتتحرك جوه اللوحة.
@@ -36,13 +74,16 @@ class _AdsPageState extends State<AdsPage> {
     final days = TextEditingController(text: '7');
     final note = TextEditingController();
     String? err;
+    StateSetter? refresh;
 
     await showFormSheet(
       context,
       title: 'طلب إعلان',
       saveLabel: 'ابعت الطلب',
       child: StatefulBuilder(
-        builder: (ctx, setSt) => Column(
+        builder: (ctx, setSt) {
+        refresh = setSt;
+        return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -60,7 +101,7 @@ class _AdsPageState extends State<AdsPage> {
             TextField(
               controller: days,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: 'عدد الأيام', errorText: err),
+              decoration: const InputDecoration(labelText: 'عدد الأيام'),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -68,6 +109,12 @@ class _AdsPageState extends State<AdsPage> {
               maxLines: 2,
               decoration: const InputDecoration(labelText: 'ملاحظة للمنصة (اختياري)'),
             ),
+            if (err != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(err!,
+                    style: const TextStyle(fontSize: 12.5, color: kDanger, height: 1.6)),
+              ),
             const SizedBox(height: 10),
             const Text(
               '«كل التصنيفات» بيظهر لكل العملاء على الرئيسية، مش جوه تصنيف واحد بس. '
@@ -75,12 +122,14 @@ class _AdsPageState extends State<AdsPage> {
               style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
             ),
           ],
-        ),
+        );
+        },
       ),
       onSave: () async {
         final d = int.tryParse(days.text.trim()) ?? 0;
         if (d <= 0 || d > 365) {
           err = 'اكتب عدد أيام صحيح';
+          refresh?.call(() {});
           return false;
         }
         try {
@@ -90,8 +139,9 @@ class _AdsPageState extends State<AdsPage> {
             if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
           });
           return true;
-        } catch (_) {
-          err = 'مقدرناش نبعت الطلب، جرّب تاني';
+        } catch (e) {
+          err = adsRequestError(e);
+          refresh?.call(() {});
           return false;
         }
       },

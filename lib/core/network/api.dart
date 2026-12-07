@@ -10,7 +10,11 @@ import '../config/config.dart';
 class ApiError implements Exception {
   final int status;
   final String code;
-  ApiError(this.status, this.code);
+
+  /// رسالة السيرفر نفسها لو بعت واحدة (بيبعتها فى حالات معروفة زى المتجر
+  /// الموقوف). بنعرضها زى ما هى بدل ما نخترع رسالة عامة.
+  final String? message;
+  ApiError(this.status, this.code, [this.message]);
 
   bool get isAuth => status == 401;
   bool get isDeactivated => code == 'STORE_DEACTIVATED';
@@ -117,7 +121,9 @@ class Api {
     }
     if (r.statusCode >= 400) {
       final code = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';
-      throw ApiError(r.statusCode, code);
+      final raw = j is Map ? j['message'] : null;
+      final msg = raw == null ? '' : '$raw'.trim();
+      throw ApiError(r.statusCode, code, msg.isEmpty ? null : msg);
     }
     return j;
   }
