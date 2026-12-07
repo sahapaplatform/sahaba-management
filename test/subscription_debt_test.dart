@@ -29,7 +29,7 @@ class AccountServer {
 
 Map<String, dynamic> _account({
   num debt = 0,
-  num debtLimit = 500,
+  num? debtLimit = 500,
   bool over = false,
   num grace = 0,
 }) =>
@@ -77,8 +77,15 @@ void main() {
 
   testWidgets('فترة سماح: «فاضل X يوم» وبدون تحذير رفض', (t) async {
     await _pump(t, _account(debt: 100, grace: 4));
-    expect(find.text('فاضل 4 يوم في فترة السماح'), findsOneWidget);
+    expect(find.text('فاضل 4 أيام في فترة السماح'), findsOneWidget);
     expect(find.text('الطلبات الجديدة بتترفض لحد ما تسدد.'), findsNothing);
+  });
+
+  testWidgets('الحد راجع null: «المديونية» بالرقم بس من غير «من null»', (t) async {
+    await _pump(t, _account(debt: 300, debtLimit: null, over: true));
+    expect(find.text('الطلبات الجديدة بتترفض لحد ما تسدد.'), findsOneWidget);
+    expect(find.textContaining('من null'), findsNothing);
+    expect(find.textContaining('المديونية'), findsOneWidget);
   });
 
   testWidgets('مفيش مديونية ولا سماح: مفيش أي تحذير على الشاشة', (t) async {

@@ -204,7 +204,11 @@ class _SubscriptionView extends StatelessWidget {
                   ),
                 ]),
                 const SizedBox(height: 6),
-                Text('المديونية ${money(debt)} من ${money(debtLimit)}',
+                // الحد ممكن يرجع null من السيرفر — بنعرض الدين لوحده بدل «من null».
+                Text(
+                    b['debt_limit'] == null
+                        ? 'المديونية ${money(debt)}'
+                        : 'المديونية ${money(debt)} من ${money(debtLimit)}',
                     style: const TextStyle(fontSize: 12.5, color: kInk, height: 1.6)),
               ]),
             ),
@@ -214,7 +218,7 @@ class _SubscriptionView extends StatelessWidget {
             Row(children: [
               const Icon(Icons.schedule, size: 16, color: kWarn),
               const SizedBox(width: 6),
-              Text('فاضل ${graceDays.toInt()} يوم في فترة السماح',
+              Text('فاضل ${formatDaysAr(graceDays.toInt())} في فترة السماح',
                   style: const TextStyle(
                       fontSize: 12.5, fontWeight: FontWeight.w700, color: kWarn)),
             ]),

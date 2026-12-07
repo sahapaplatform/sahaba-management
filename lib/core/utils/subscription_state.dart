@@ -1,3 +1,5 @@
+import 'format.dart';
+
 /// حالة الاشتراك محسوبة فى مكان واحد. النظرة العامة وشاشة الاشتراك والفواتير
 /// بيقروا من هنا، عشان مايحصلش إن واحدة تقول «ساري» والتانية تقول «منتهية»
 /// على نفس الاشتراك.
@@ -57,9 +59,9 @@ class SubState {
     switch (phase) {
       case SubPhase.active:
         if (daysLeft == null) return 'مفتوح';
-        return daysLeft == 0 ? 'آخر يوم' : 'فاضل $daysLeft يوم';
+        return daysLeft == 0 ? 'آخر يوم' : 'فاضل ${formatDaysAr(daysLeft!)}';
       case SubPhase.scheduled:
-        return daysToStart == null ? 'هيبدأ' : 'هيبدأ بعد $daysToStart يوم';
+        return daysToStart == null ? 'هيبدأ' : 'هيبدأ بعد ${formatDaysAr(daysToStart!)}';
       case SubPhase.expired:
         return 'منتهية';
       case SubPhase.cancelled:
@@ -72,11 +74,11 @@ class SubState {
   /// «الأيام المتبقية» فى شاشة الاشتراك
   String get daysLabel {
     if (daysLeft == null) return 'مفتوح';
-    return daysLeft == 0 ? 'آخر يوم' : '$daysLeft يوم';
+    return daysLeft == 0 ? 'آخر يوم' : formatDaysAr(daysLeft!);
   }
 
   /// «مدة الاشتراك» فى شاشة الاشتراك
-  String get durationLabel => durationDays == null ? '—' : '$durationDays يوم';
+  String get durationLabel => durationDays == null ? '—' : formatDaysAr(durationDays!);
 }
 
 /// تاريخ اليوم بس، بالتوقيت المحلى

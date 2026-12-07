@@ -353,7 +353,7 @@ class _RequestRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${r['category_id'] == null ? 'كل التصنيفات' : (r['category_name'] ?? '—')} • ${r['days'] ?? 0} يوم',
+              Text('${r['category_id'] == null ? 'كل التصنيفات' : (r['category_name'] ?? '—')} • ${formatDaysAr(num.tryParse('${r['days'] ?? 0}')?.toInt() ?? 0)}',
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
               Text('${dateOf('${r['created_at']}')}',
