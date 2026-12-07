@@ -103,7 +103,6 @@ class _StorePageState extends State<StorePage> {
                 child: Column(
                   children: [
                     _kv('اسم المتجر', _v(Session.i.store?['name'])),
-                    _kv('رابط المنيو', '/${Session.i.store?['slug'] ?? ''}'),
                     const SizedBox(height: 10),
                     _AdminOnlyNote(phone: repo.supportWhatsApp),
                   ],
@@ -143,7 +142,6 @@ class _StorePageState extends State<StorePage> {
                 icon: Icons.verified_outlined,
                 child: Column(
                   children: [
-                    _kv('رابط المنيو', '/${s['slug'] ?? ''}'),
                     _kv('التصنيف', _v(s['store_type'])),
                     _kv('مفتوح للعملاء', s['is_published'] == true ? 'أيوة' : 'لأ'),
                     _kv('بيستقبل طلبات', s['is_accepting_orders'] == true ? 'أيوة' : 'لأ'),
