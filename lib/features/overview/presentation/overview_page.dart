@@ -182,6 +182,9 @@ class _PlanCard extends StatelessWidget {
       icon: Icons.workspace_premium_outlined,
       color: c,
       sub: st.shortLine,
+      // اسم الباقة بيوصل ٣٥ حرف — سطر واحد كان بيقصه بـ«…».
+      valueMaxLines: 2,
+      valueFontSize: 16,
     );
   }
 }

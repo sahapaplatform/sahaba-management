@@ -22,6 +22,16 @@ class AccountRepo extends FeatureRepo {
   bool get blocked => expired || due;
   bool get canRequestAds => account?['can_request_ads'] != false;
 
+  /// هل المتجر لسه بيستقبل طلبات جديدة؟ المرجع `can_take_orders` من السيرفر،
+  /// مش `due` — ممكن يكون عليه مستحقات والطلبات شغالة. null = الحقل مش موجود.
+  bool? get canTakeOrders {
+    final v = account?['can_take_orders'];
+    return v is bool ? v : null;
+  }
+
+  /// عدّى حد المديونية المسموح.
+  bool get debtOverLimit => account?['debt_over_limit'] == true;
+
   String? get supportWhatsApp {
     final v = '${account?['support_whatsapp'] ?? ''}'.replaceAll(RegExp(r'[^0-9]'), '');
     return v.isEmpty ? null : v;
