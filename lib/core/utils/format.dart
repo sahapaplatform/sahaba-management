@@ -16,6 +16,14 @@ String money(num? v) {
 
 String intNum(num? v) => _int.format((v ?? 0).round());
 
+final _month = DateFormat('MMMM yyyy', 'ar');
+
+/// «ديسمبر ٢٠٢٦» من مفتاح شهر زى `2026-12`.
+String monthLabel(String key) {
+  final d = DateTime.tryParse('$key-01');
+  return d == null ? key : _month.format(d);
+}
+
 String dateOf(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso)?.toLocal();

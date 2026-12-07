@@ -21,6 +21,7 @@ Map<String, dynamic> _account({bool withDue = true}) => {
         'starts_at': '2026-12-01T00:00:00Z',
         'ends_at': '2026-12-31T00:00:00Z',
       },
+      // 250.50 − 200 دفعات = 50.50 (الترحيل مش مطروح)
       'balance': 250.5,
       'month_total': 90,
       'delivered_orders': 12,
@@ -32,7 +33,7 @@ Map<String, dynamic> _account({bool withDue = true}) => {
       if (withDue) ...{
         'payments_total': 200.0,
         'carried_total': 50.0,
-        'net_after_payments': 100.5,
+        'net_after_payments': 50.5,
       },
     };
 
@@ -81,9 +82,13 @@ void main() {
 
     expect(find.text('الحسابات'), findsOneWidget);
     expect(find.text('الدفعات والترحيل'), findsOneWidget);
-    expect(find.text('دفعات اتسجلت'), findsOneWidget);
-    expect(find.text('مرحّل لشهر جاي'), findsOneWidget);
-    expect(find.text('الصافي بعد الدفعات'), findsOneWidget);
+    expect(find.text('إجمالي الدفعات المسجّلة'), findsOneWidget);
+    expect(find.text('اترحّل للشهر الجاي'), findsOneWidget);
+    // السطر الرئيسي بقى «الصافي بعد الدفعات» نفسه (قرار ٧ ديسمبر): 50.50 لصالح
+    // التاجر، ورصيد الدفتر بينزل تحته كسطر مش عنوان.
+    expect(find.text('سحابة مدينة لك بـ'), findsOneWidget);
+    expect(find.text('حركة الدفتر الشهر ده'), findsOneWidget);
+    expect(find.text('رصيد الدفتر'), findsOneWidget);
   });
 
   testWidgets('سيرفر قديم من غير المفاتيح: البلوك بيختفى، مفيش أصفار كذّابة',
@@ -93,8 +98,9 @@ void main() {
 
     expect(find.text('الحسابات'), findsOneWidget);
     expect(find.text('الدفعات والترحيل'), findsNothing);
-    expect(find.text('دفعات اتسجلت'), findsNothing);
-    expect(find.text('الصافي بعد الدفعات'), findsNothing);
+    expect(find.text('إجمالي الدفعات المسجّلة'), findsNothing);
+    // من غير مفاتيح السيرفر: السطر الرئيسي بيرجع لرصيد الدفتر زي الأول.
+    expect(find.text('حركة الدفتر الشهر ده'), findsOneWidget);
   });
 
   testWidgets('مفيش أي زرار دفع في كارت التاجر', (t) async {
@@ -104,6 +110,10 @@ void main() {
     expect(find.text('التاجر دفع'), findsNothing);
     expect(find.text('دفعنا للتاجر'), findsNothing);
     expect(find.text('رحّل للشهر الجاي'), findsNothing);
-    expect(find.textContaining('سجّل'), findsNothing);
+    // أي زرار دفع حقيقي هيكون TextButton/ElevatedButton — السطور دي نصوص بس.
+    expect(find.textContaining('سجّل دفعة'), findsNothing);
+    expect(find.textContaining('تسجيل دفع'), findsNothing);
+    expect(find.byType(ElevatedButton), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
   });
 }

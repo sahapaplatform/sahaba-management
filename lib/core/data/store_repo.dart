@@ -35,6 +35,21 @@ class StoreRepo extends ChangeNotifier {
   bool accountsLoading = false;
   bool accountsError = false;
 
+  // ---------- الدفعات المسجّلة (قراءة بس من `app/payments`) ----------
+  List<Map<String, dynamic>> payments = [];
+  Map<String, dynamic>? paymentsTotals;
+  bool paymentsLoading = false;
+  bool paymentsError = false;
+  bool paymentsHidden = false;
+  bool paymentsHasMore = false;
+  static const paymentsPageSize = 50;
+
+  // ---------- الفواتير: شهور دفتر الحساب وحركاتها ----------
+  List<Map<String, dynamic>> invoiceMonths = [];
+  List<Map<String, dynamic>> invoiceEntries = [];
+  bool invoicesLoading = false;
+  bool invoicesError = false;
+
   // ---------- التقارير ----------
   Map<String, dynamic>? report;
   bool reportLoading = false;
@@ -49,6 +64,12 @@ class StoreRepo extends ChangeNotifier {
     items = [];
     subscription = null;
     billing = null;
+    payments = [];
+    paymentsTotals = null;
+    paymentsHidden = false;
+    paymentsHasMore = false;
+    invoiceMonths = [];
+    invoiceEntries = [];
     report = null;
     hasOlder = false;
     _oldest = null;
@@ -131,7 +152,7 @@ class StoreRepo extends ChangeNotifier {
   Future<void> setOrderStatus(String id, String status, {String? reason}) async {
     // تغيير الحالة بقى على دالة اللوحة (توكن merchant) — دالة api مش بتقبل توكن اللوحة.
     await MerchantApi.send('PATCH', 'merchant/orders/$id/status',
-        body: {'status': status, if (reason != null) 'reason': reason});
+        body: {'status': status, 'reason': ?reason});
     await loadOrders(quiet: true);
   }
 
@@ -311,8 +332,73 @@ class StoreRepo extends ChangeNotifier {
         'net_after_payments': acc['net_after_payments'],
       };
     } catch (_) {}
+    await loadPayments();
+    // الفواتير: نفس نداء `app/billing` اللى تطبيق الاستقبال بيقرا منه
+    // (months + entries). قراءة بس، ومفيش جدول ولا راوت جديد.
+    invoicesLoading = true;
+    try {
+      final j = await Api.call('GET', 'app/billing') as Map;
+      invoiceMonths = (j['months'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          [];
+      invoiceEntries = (j['entries'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          [];
+      invoicesError = false;
+    } catch (e) {
+      _fail(e);
+      invoicesError = true;
+    }
+    invoicesLoading = false;
     accountsLoading = false;
     notifyListeners();
+  }
+
+  /// الدفعات المسجّلة: قراءة بس من `app/payments`. المبلغ بييجي نص عشري
+  /// ("250.50") فبنحوّله صراحةً هنا — مفيش `as num`. و`STORE_ACCOUNTS_HIDDEN`
+  /// معناها الكارت مخفي للمتجر، مش خطأ: القايمة تختفي.
+  Future<void> loadPayments({bool more = false}) async {
+    if (paymentsLoading) return;
+    paymentsLoading = true;
+    if (!more) {
+      paymentsError = false;
+      notifyListeners();
+    }
+    final offset = more ? payments.length : 0;
+    try {
+      final j = await Api.call('GET', 'app/payments',
+          query: {'limit': '$paymentsPageSize', 'offset': '$offset'}) as Map;
+      final got = (j['payments'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList() ??
+          [];
+      payments = more ? [...payments, ...got] : got;
+      paymentsTotals = j['totals'] is Map
+          ? Map<String, dynamic>.from(j['totals'] as Map)
+          : null;
+      paymentsHasMore = got.length >= paymentsPageSize;
+      paymentsHidden = false;
+      paymentsError = false;
+    } catch (e) {
+      if (e is ApiError && e.code == 'STORE_ACCOUNTS_HIDDEN') {
+        payments = [];
+        paymentsTotals = null;
+        paymentsHasMore = false;
+        paymentsHidden = true;
+        paymentsError = false;
+      } else {
+        _fail(e);
+        paymentsError = true;
+      }
+    } finally {
+      paymentsLoading = false;
+      notifyListeners();
+    }
   }
 
   // ===================== التقارير =====================
