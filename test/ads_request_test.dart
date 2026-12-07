@@ -26,14 +26,14 @@ class AdsFakeServer {
         if (req.method == 'GET' && p.endsWith('/ads')) {
           return _ok({
             'enabled': true,
-            'daily_price': 10,
-            'all_daily_price': 10,
+            'daily_price': 15,
+            'all_daily_price': 40,
             'min_days': 3,
             'block_title': 'مطاعم مميزة',
             'balance': 0,
             'categories': [
-              {'id': 'c1', 'name': 'برجر'},
-              {'id': 'c2', 'name': 'مشاوى'},
+              {'id': 'c1', 'name': 'برجر', 'daily_price': 22},
+              {'id': 'c2', 'name': 'مشاوى', 'daily_price': null},
             ],
             'campaigns': campaigns,
             'requests': campaigns.where((c) => c['status'] == 'pending').toList(),
@@ -186,5 +186,55 @@ void main() {
     // مش ApiError (نت مقطوع)
     expect(adsRequestError(Exception('x')),
         'مقدرناش نبعت الطلب، اتأكد من النت وجرّب تاني');
+  });
+
+  testWidgets('الإجمالى بيظهر قبل الإرسال: «كل التصنيفات» ٤٠ × ٧ = ٢٨٠', (t) async {
+    await _openSheet(t);
+    expect(find.byKey(const Key('ad-total')), findsOneWidget);
+    expect(find.textContaining('الإجمالى 280 ج.م'), findsOneWidget);
+    expect(find.textContaining('سعر اليوم 40 ج.م'), findsOneWidget);
+    // مفيش طلب اتبعت لحد دلوقتى
+    expect(srv.calls.where((c) => c.startsWith('POST ')), isEmpty);
+  });
+
+  testWidgets('تصنيف له سعر: برجر ٢٢ × ٧ = ١٥٤، وتغيير الأيام بيحدّث الإجمالى', (t) async {
+    await _openSheet(t);
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('برجر').last);
+    await t.pumpAndSettle();
+    expect(find.textContaining('سعر اليوم 22 ج.م'), findsOneWidget);
+    expect(find.textContaining('الإجمالى 154 ج.م'), findsOneWidget);
+
+    await t.enterText(find.byType(TextField).first, '10');
+    await t.pumpAndSettle();
+    expect(find.textContaining('الإجمالى 220 ج.م'), findsOneWidget);
+  });
+
+  testWidgets('تصنيف من غير سعر بيرجع للسعر العام: مشاوى ١٥ × ٧ = ١٠٥', (t) async {
+    await _openSheet(t);
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('مشاوى').last);
+    await t.pumpAndSettle();
+    expect(find.textContaining('سعر اليوم 15 ج.م'), findsOneWidget);
+    expect(find.textContaining('الإجمالى 105 ج.م'), findsOneWidget);
+  });
+
+  test('adDailyPrice: نفس ترتيب الحل (تصنيف ثم العام، والكل ثم العام)', () {
+    final d = {
+      'daily_price': 15,
+      'all_daily_price': 40,
+      'categories': [
+        {'id': 'c1', 'daily_price': 22},
+        {'id': 'c2', 'daily_price': null},
+      ],
+    };
+    expect(adDailyPrice(d, null), 40);
+    expect(adDailyPrice(d, 'c1'), 22);
+    expect(adDailyPrice(d, 'c2'), 15);
+    expect(adDailyPrice(d, 'zzz'), 15);
+    expect(adDailyPrice({'daily_price': 15}, null), 15);
+    expect(adDailyPrice({}, null), isNull);
   });
 }
