@@ -57,12 +57,29 @@ class MerchantSidebar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   for (final g in groups.entries) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-                      child: Text(g.key,
-                          style: const TextStyle(
-                              fontSize: 11, fontWeight: FontWeight.w700, color: kMuted)),
-                    ),
+                    // مجموعة فيها شاشة واحدة بس: الضغط على عنوانها بيفتح الشاشة على
+                    // طول. «الإعدادات» كانت عنوان ساكت والضغط عليه مابيعملش حاجة.
+                    if (g.value.length == 1)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => onSelect(appRoutes.indexOf(g.value.first)),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                            child: Text(g.key,
+                                style: const TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.w700, color: kMuted)),
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                        child: Text(g.key,
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700, color: kMuted)),
+                      ),
                     for (final r in g.value)
                       _NavItem(
                         route: r,
