@@ -6,23 +6,10 @@ import '../../../core/widgets/feedback.dart';
 
 /// الخطوة اللى بعدها فى دورة الطلب. دورة المتجر: جديد → مؤكد → قيد التحضير
 /// → جاهز → (خرج للتوصيل) → اتسلم. الإلغاء متاح لحد التسليم.
-List<({String status, String label, bool primary})> nextSteps(Map<String, dynamic> o) {
-  final st = '${o['status']}';
-  final isDelivery = '${o['order_type']}' == 'delivery';
-  return switch (st) {
-    'new' => [(status: 'confirmed', label: 'تأكيد الطلب', primary: true)],
-    'confirmed' => [(status: 'preparing', label: 'بدء التحضير', primary: true)],
-    'preparing' => [(status: 'ready', label: 'الطلب جاهز', primary: true)],
-    'ready' => [
-        if (isDelivery) (status: 'out_for_delivery', label: 'خرج للتوصيل', primary: true),
-        (status: 'delivered', label: 'تم التسليم', primary: !isDelivery),
-      ],
-    'out_for_delivery' => [(status: 'delivered', label: 'تم التسليم', primary: true)],
-    _ => const [],
-  };
-}
+// لوحة التاجر للعرض والتقارير: تغيير حالة الطلب شغل تطبيق الاستقبال، فمفيش أزرار حالة هنا.
+List<({String status, String label, bool primary})> nextSteps(Map<String, dynamic> o) => const [];
 
-bool canCancel(Map<String, dynamic> o) =>
+bool canCancel(Map<String, dynamic> o) => false;
     !['delivered', 'cancelled'].contains('${o['status']}');
 
 /// تنفيذ تغيير حالة مع تأكيد عند الإلغاء ورسالة واضحة عند الفشل.

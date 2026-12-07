@@ -88,6 +88,8 @@ class StoreRepo extends ChangeNotifier {
     }
   }
 
+  Map<String, dynamic>? _account;
+
   VoidCallback? onExpired;
 
   // ===================== الطلبات =====================
@@ -99,7 +101,7 @@ class StoreRepo extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final j = await Api.call('GET', 'app/orders', query: {'limit': '200'});
+      final j = await MerchantApi.get('merchant/orders', query: {'limit': '200'});
       final got = (j['orders'] as List?) ?? [];
       orders = got.map((e) => Map<String, dynamic>.from(e as Map)).toList();
       ordersAt = DateTime.now();
@@ -173,7 +175,7 @@ class StoreRepo extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final j = await Api.call('GET', 'app/items');
+      final j = await MerchantApi.get('merchant/items');
       items = ((j['items'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -192,7 +194,7 @@ class StoreRepo extends ChangeNotifier {
     it['is_available'] = v;
     notifyListeners();
     try {
-      await Api.call('PATCH', 'app/items/${it['id']}', body: {'is_available': v});
+      await MerchantApi.send('PATCH', 'merchant/items/${it['id']}', body: {'is_available': v});
     } catch (e) {
       it['is_available'] = old;
       notifyListeners();
@@ -205,7 +207,7 @@ class StoreRepo extends ChangeNotifier {
     o['is_active'] = v;
     notifyListeners();
     try {
-      await Api.call('PATCH', 'app/modifier-options/${o['id']}',
+      await MerchantApi.send('PATCH', 'merchant/modifier-options/${o['id']}',
           body: {'is_active': v});
     } catch (e) {
       o['is_active'] = old;
@@ -255,7 +257,7 @@ class StoreRepo extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final j = await Api.call('GET', 'app/hours');
+      final j = await MerchantApi.get('merchant/hours');
       hours = ((j['hours'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -270,7 +272,7 @@ class StoreRepo extends ChangeNotifier {
   }
 
   Future<void> saveHours(List<Map<String, dynamic>> list) async {
-    await Api.call('PUT', 'app/hours', body: {'hours': list});
+    await MerchantApi.send('PUT', 'merchant/hours', body: {'hours': list});
     hours = list;
     notifyListeners();
   }
@@ -284,7 +286,7 @@ class StoreRepo extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final j = await Api.call('GET', 'app/blocked-phones');
+      final j = await MerchantApi.get('merchant/blocked-phones');
       blocked = ((j['items'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -299,13 +301,13 @@ class StoreRepo extends ChangeNotifier {
   }
 
   Future<void> blockPhone(String phone, {String? note}) async {
-    await Api.call('POST', 'app/blocked-phones',
+    await MerchantApi.send('POST', 'merchant/blocked-phones',
         body: {'phone': phone, if (note != null && note.isNotEmpty) 'note': note});
     await loadBlocked(quiet: true);
   }
 
   Future<void> unblockPhone(String id) async {
-    await Api.call('DELETE', 'app/blocked-phones/$id');
+    await MerchantApi.send('DELETE', 'merchant/blocked-phones/$id');
     blocked = blocked.where((e) => '${e['id']}' != id).toList();
     notifyListeners();
   }
@@ -319,7 +321,8 @@ class StoreRepo extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final s = await Api.call('GET', 'app/subscription');
+      final s = await MerchantApi.get('merchant/account');
+      _account = s;
       subscription = s['subscription'] is Map
           ? Map<String, dynamic>.from(s['subscription'] as Map)
           : null;
@@ -341,8 +344,13 @@ class StoreRepo extends ChangeNotifier {
     }
     try {
       if (!accountsHidden) {
-        final b = await Api.call('GET', 'app/billing');
-        billing = Map<String, dynamic>.from(b as Map);
+        final acc = _account ?? await MerchantApi.get('merchant/account');
+        billing = {
+          'balance': acc['balance'],
+          'month_total': acc['month_total'],
+          'due': acc['due'],
+          'expired': acc['expired'],
+        };
       }
     } on ApiError catch (e) {
       if (e.accountsHidden) accountsHidden = true;
