@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/ads/presentation/ads_page.dart';
+import '../features/discounts/presentation/discounts_page.dart';
 import '../features/availability/presentation/availability_page.dart';
 import '../features/blocked/presentation/blocked_page.dart';
 import '../features/hours/presentation/hours_page.dart';
@@ -30,6 +31,7 @@ final List<AppRoute> appRoutes = [
   AppRoute('orders', 'الطلبات', 'المتجر', Icons.receipt_long_outlined, () => const OrdersPage()),
   AppRoute('menu', 'المنيو', 'المتجر', Icons.menu_book_outlined, () => const MenuPage()),
   AppRoute('addons', 'الإضافات', 'المتجر', Icons.tune, () => const AddonsPage()),
+  AppRoute('discounts', 'الخصومات', 'المتجر', Icons.local_offer_outlined, () => const DiscountsPage()),
   AppRoute('availability', 'الإيقاف والإخفاء', 'المتجر', Icons.toggle_on_outlined, () => const AvailabilityPage()),
   AppRoute('hours', 'المواعيد', 'المتجر', Icons.schedule_outlined, () => const HoursPage()),
   AppRoute('blocked', 'المحظورين', 'التشغيل', Icons.block_outlined, () => const BlockedPage()),

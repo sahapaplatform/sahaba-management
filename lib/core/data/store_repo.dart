@@ -248,6 +248,51 @@ class StoreRepo extends ChangeNotifier {
     }
   }
 
+  // ===================== الخصومات =====================
+  // التاجر بيعمل خصم على منيوه، وبيسرى على طول من غير موافقة المنصة.
+  // نفس جدول discounts اللى الأدمن بيكتب فيه، فشاشة المنصة بتشوفه فورًا.
+
+  List<Map<String, dynamic>> discounts = [];
+  bool discountsLoading = false;
+  bool discountsError = false;
+
+  Future<void> loadDiscounts({bool quiet = false}) async {
+    if (!quiet) {
+      discountsLoading = true;
+      discountsError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/discounts');
+      discounts = ((j['discounts'] as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      discountsError = false;
+    } catch (e) {
+      _fail(e);
+      discountsError = true;
+      discounts = [];
+    } finally {
+      discountsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> createDiscount(Map<String, dynamic> body) async {
+    await MerchantApi.send('POST', 'merchant/discounts', body: body);
+    await loadDiscounts(quiet: true);
+  }
+
+  Future<void> updateDiscount(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/discounts/$id', body: patch);
+    await loadDiscounts(quiet: true);
+  }
+
+  Future<void> deleteDiscount(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/discounts/$id');
+    await loadDiscounts(quiet: true);
+  }
+
   // ===================== المواعيد =====================
 
   Future<void> loadHours({bool quiet = false}) async {
