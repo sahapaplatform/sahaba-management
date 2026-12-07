@@ -1,32 +1,39 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/menu_repo.dart';
+import '../state/menu_cubit.dart';
+import '../state/menu_state.dart';
 import 'menu_forms.dart';
 
 /// المنيو: التاجر بيتحكم فى كل حاجة — الأقسام، الأصناف، الأسعار، الصور،
 /// الإضافات، الترتيب، والإظهار للعميل.
-class MenuPage extends StatefulWidget {
+class MenuPage extends StatelessWidget {
   const MenuPage({super.key});
+
   @override
-  State<MenuPage> createState() => _MenuPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => MenuCubit(MenuRepo())..start(),
+      child: const _MenuView(),
+    );
+  }
 }
 
-class _MenuPageState extends State<MenuPage> {
-  final repo = StoreRepo.i;
-  final _search = TextEditingController();
-  String _q = '';
+class _MenuView extends StatefulWidget {
+  const _MenuView();
 
   @override
-  void initState() {
-    super.initState();
-    repo.loadMenu();
-    repo.loadAddons();
-  }
+  State<_MenuView> createState() => _MenuViewState();
+}
+
+class _MenuViewState extends State<_MenuView> {
+  final _search = TextEditingController();
 
   @override
   void dispose() {
@@ -34,22 +41,23 @@ class _MenuPageState extends State<MenuPage> {
     super.dispose();
   }
 
-  Future<void> _guard(Future<void> Function() fn, {String? done}) async {
-    try {
-      await fn();
-      if (done != null && mounted) toast(context, done);
-    } catch (_) {
-      if (mounted) toast(context, 'مقدرناش نحفظ التغيير، جرّب تانى', error: true);
+  Future<void> _guard(Future<bool> Function() fn, {String? done}) async {
+    final ok = await fn();
+    if (!mounted) return;
+    if (!ok) {
+      toast(context, 'مقدرناش نحفظ التغيير، جرّب تانى', error: true);
+    } else if (done != null) {
+      toast(context, done);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final cats = repo.menu;
-        final q = _q.trim().toLowerCase();
+    final cubit = context.read<MenuCubit>();
+    return BlocBuilder<MenuCubit, MenuState>(
+      builder: (context, state) {
+        final cats = state.categories;
+        final q = state.query.trim().toLowerCase();
         final totalItems = cats.fold<int>(
             0, (a, c) => a + (((c['items'] as List?) ?? const []).length));
         return ListView(
@@ -66,7 +74,7 @@ class _MenuPageState extends State<MenuPage> {
                 ),
                 const SizedBox(width: 6),
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadMenu(),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
@@ -74,16 +82,16 @@ class _MenuPageState extends State<MenuPage> {
             ),
             if (!MerchantApi.available)
               const _Unavailable()
-            else if (repo.menuLoading && cats.isEmpty)
+            else if (state.loading && cats.isEmpty)
               const Loader()
-            else if (repo.menuError && cats.isEmpty)
-              ErrorBox(onRetry: repo.loadMenu)
+            else if (state.error && cats.isEmpty)
+              ErrorBox(onRetry: cubit.refresh)
             else ...[
               if (cats.isNotEmpty) ...[
                 SearchField(
                   controller: _search,
                   hint: 'ابحث عن صنف أو قسم',
-                  onChanged: (v) => setState(() => _q = v),
+                  onChanged: cubit.search,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -114,8 +122,8 @@ class _MenuPageState extends State<MenuPage> {
                         q: q,
                         canUp: i > 0,
                         canDown: i < cats.length - 1,
-                        onUp: () => _guard(() => repo.moveCategory('${cats[i]['id']}', -1)),
-                        onDown: () => _guard(() => repo.moveCategory('${cats[i]['id']}', 1)),
+                        onUp: () => _guard(() => cubit.moveCategory('${cats[i]['id']}', -1)),
+                        onDown: () => _guard(() => cubit.moveCategory('${cats[i]['id']}', 1)),
                       ),
                     ),
             ],
@@ -248,7 +256,7 @@ class _ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = StoreRepo.i;
+    final menu = context.read<MenuCubit>();
     final groups = ((it['modifier_groups'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
@@ -311,12 +319,9 @@ class _ItemTile extends StatelessWidget {
               Switch(
                 value: available,
                 onChanged: (v) async {
-                  try {
-                    await repo.setItemAvailable(it, v);
-                  } catch (_) {
-                    if (context.mounted) {
-                      toast(context, 'مقدرناش نحفظ التغيير، جرّب تانى', error: true);
-                    }
+                  final ok = await menu.setAvailable(it, v);
+                  if (!ok && context.mounted) {
+                    toast(context, 'مقدرناش نحفظ التغيير، جرّب تانى', error: true);
                   }
                 },
               ),
@@ -379,21 +384,13 @@ class _ItemTile extends StatelessWidget {
             IconButton(
               tooltip: 'اطلع فوق',
               visualDensity: VisualDensity.compact,
-              onPressed: () async {
-                try {
-                  await repo.moveItem(catId, '${it['id']}', -1);
-                } catch (_) {}
-              },
+              onPressed: () => menu.moveItem(catId, '${it['id']}', -1),
               icon: const Icon(Icons.keyboard_arrow_up, size: 20),
             ),
             IconButton(
               tooltip: 'انزل تحت',
               visualDensity: VisualDensity.compact,
-              onPressed: () async {
-                try {
-                  await repo.moveItem(catId, '${it['id']}', 1);
-                } catch (_) {}
-              },
+              onPressed: () => menu.moveItem(catId, '${it['id']}', 1),
               icon: const Icon(Icons.keyboard_arrow_down, size: 20),
             ),
           ]),
