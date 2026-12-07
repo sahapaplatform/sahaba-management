@@ -66,7 +66,7 @@ class Api {
     }
   }
 
-  /// تفعيل المتجر بكود الاستقبال — بيرجّع التوكن وبيانات المتجر.
+  /// تفعيل المتجر بكود لوحة التاجر — بيرجّع التوكن وبيانات المتجر.
   static Future<Map<String, dynamic>> activate(String code) async {
     final r = await _c
         .post(_u('activate', null, Config.merchantBase),

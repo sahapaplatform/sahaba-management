@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/data/session.dart';
 import '../../../core/theme/app_colors.dart';
 
-/// الدخول بكود المتجر — نفس كود تطبيق الاستقبال، وكل بيانات اللوحة بعد كده
-/// بتاعة المتجر صاحب الكود بس.
+/// الدخول بكود لوحة التاجر — كود منفصل تمامًا عن كود تطبيق الاستقبال وعن كود
+/// التطبيق، والسيرفر بيقبل كود اللوحة بس. وكل بيانات اللوحة بعد كده بتاعة
+/// المتجر صاحب الكود.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -49,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kInk)),
                     const SizedBox(height: 4),
-                    const Text('ادخل كود المتجر عشان تشوف طلباتك ومنيوك وتقاريرك',
+                    const Text('ادخل كود لوحة التاجر عشان تشوف طلباتك ومنيوك وتقاريرك',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
                     const SizedBox(height: 22),
@@ -60,7 +61,7 @@ class _LoginPageState extends State<LoginPage> {
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 17, letterSpacing: 2),
                       decoration: InputDecoration(
-                        labelText: 'كود المتجر',
+                        labelText: 'كود لوحة التاجر',
                         hintText: '••••••••••••',
                         errorText: Session.i.error,
                         suffixIcon: IconButton(

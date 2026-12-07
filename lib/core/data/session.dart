@@ -7,7 +7,7 @@ import '../config/config.dart';
 import '../network/api.dart';
 import 'store_repo.dart';
 
-/// جلسة المتجر: تفعيل بكود الاستقبال، استرجاع الجلسة بعد إعادة تحميل الصفحة، وخروج.
+/// جلسة المتجر: تفعيل بكود لوحة التاجر، استرجاع الجلسة بعد إعادة تحميل الصفحة، وخروج.
 class Session extends ChangeNotifier {
   Session._();
   static final Session i = Session._();
