@@ -34,6 +34,16 @@ class FakeDiscountsServer {
       'max_discount_amount': null,
     },
   ];
+  final menu = <Map<String, dynamic>>[
+    {
+      'id': 'c1',
+      'name': 'برجر',
+      'items': <Map<String, dynamic>>[
+        {'id': 'i1', 'name': 'كلاسيك برجر', 'price': 50},
+        {'id': 'i2', 'name': 'تشيز برجر', 'price': 65},
+      ],
+    },
+  ];
   final calls = <String>[];
   int _seq = 10;
 
@@ -44,6 +54,7 @@ class FakeDiscountsServer {
             : Map<String, dynamic>.from(jsonDecode(req.body) as Map);
         calls.add('${req.method} $p ${req.body}');
         if (req.method == 'GET' && p.endsWith('/discounts')) return _ok({'discounts': rows});
+        if (req.method == 'GET' && p.endsWith('/menu')) return _ok({'categories': menu});
         if (req.method == 'POST' && p.endsWith('/discounts')) {
           final r = <String, dynamic>{
             'id': 'd${_seq++}',
@@ -88,6 +99,7 @@ void main() {
     Api.token = 'test-token';
     MerchantApi.available = true;
     StoreRepo.i.discounts = [];
+    StoreRepo.i.menu = [];
     StoreRepo.i.discountsError = false;
     srv = FakeDiscountsServer();
     Api.client = srv.client();
@@ -137,5 +149,58 @@ void main() {
     await t.pumpAndSettle();
     expect(srv.calls.any((c) => c.startsWith('DELETE ') && c.contains('/discounts/d1')), isTrue);
     expect(find.text('خصم على البرجر'), findsNothing);
+  });
+
+  testWidgets('خصم على أصناف مختارة بيتبعت كـmenu_item_ids', (t) async {
+    await _pump(t);
+    await t.tap(find.text('خصم جديد'));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.byType(TextField).first, 'خصم على البرجر');
+    await t.enterText(find.byType(TextField).at(1), '10');
+    await t.tap(find.text('أصناف مختارة'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('كلاسيك برجر'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('كلاسيك برجر'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('تشغيل الخصم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تشغيل الخصم'));
+    await t.pumpAndSettle();
+
+    final post = srv.calls.firstWhere((c) => c.startsWith('POST ') && c.contains('/discounts'));
+    expect(post.contains('"menu_item_ids":"i1"'), isTrue);
+  });
+
+  testWidgets('أصناف مختارة من غير اختيار مابتتبعتش', (t) async {
+    await _pump(t);
+    await t.tap(find.text('خصم جديد'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'خصم فاضي');
+    await t.enterText(find.byType(TextField).at(1), '10');
+    await t.tap(find.text('أصناف مختارة'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('تشغيل الخصم'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تشغيل الخصم'));
+    await t.pumpAndSettle();
+
+    expect(find.textContaining('اختار صنف واحد على الأقل'), findsOneWidget);
+    expect(srv.calls.any((c) => c.startsWith('POST ')), isFalse);
+  });
+
+  testWidgets('الخصم على المنيو كله بيتبعت من غير menu_item_ids', (t) async {
+    await _pump(t);
+    await t.tap(find.text('خصم جديد'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'خصم الكل');
+    await t.enterText(find.byType(TextField).at(1), '15');
+    await t.tap(find.text('تشغيل الخصم'));
+    await t.pumpAndSettle();
+    final post = srv.calls.firstWhere((c) => c.startsWith('POST ') && c.contains('/discounts'));
+    expect(post.contains('"menu_item_ids":null'), isTrue);
+    // الخصم من غير تاريخ نهاية بيتسجل null — بيتوقف من مفتاح الإيقاف
+    expect(post.contains('"ends_at":null'), isTrue);
   });
 }

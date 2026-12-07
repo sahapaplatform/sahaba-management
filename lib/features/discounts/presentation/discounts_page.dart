@@ -77,18 +77,69 @@ class _DiscountsPageState extends State<DiscountsPage> {
     }
   }
 
+  /// كل أصناف المتجر من آخر منيو محمّل، ومعاها اسم القسم عشان التاجر يعرف
+  /// الصنف من فين.
+  List<Map<String, dynamic>> _allItems() {
+    final out = <Map<String, dynamic>>[];
+    for (final c in StoreRepo.i.menu) {
+      for (final i in ((c['items'] as List?) ?? const [])) {
+        final m = Map<String, dynamic>.from(i as Map);
+        m['_cat'] = '${c['name'] ?? ''}';
+        out.add(m);
+      }
+    }
+    return out;
+  }
+
+  String _d(DateTime? t) =>
+      t == null ? 'مفتوح' : '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+
+  /// نهاية اليوم بتوقيت المتجر: الخصم بيسرى لحد آخر دقيقة فى اليوم المختار.
+  String? _isoStart(DateTime? t) => t == null ? null : DateTime(t.year, t.month, t.day).toUtc().toIso8601String();
+  String? _isoEnd(DateTime? t) => t == null ? null : DateTime(t.year, t.month, t.day, 23, 59, 59).toUtc().toIso8601String();
+
   Future<void> _sheet([Map<String, dynamic>? d]) async {
     final isNew = d == null;
+    if (StoreRepo.i.menu.isEmpty && !StoreRepo.i.menuLoading) {
+      StoreRepo.i.loadMenu(quiet: true);
+    }
     final title = TextEditingController(text: '${d?['title'] ?? ''}');
     final value = TextEditingController(
-        text: d == null ? '' : '${_n(num.tryParse('${d['discount_value']}') ?? 0)}');
+        text: d == null ? '' : _n(num.tryParse('${d['discount_value']}') ?? 0));
     final minOrder = TextEditingController(
-        text: d?['min_order_amount'] == null ? '' : '${_n(num.tryParse('${d!['min_order_amount']}') ?? 0)}');
+        text: d?['min_order_amount'] == null ? '' : _n(num.tryParse('${d!['min_order_amount']}') ?? 0));
     final maxDisc = TextEditingController(
-        text: d?['max_discount_amount'] == null ? '' : '${_n(num.tryParse('${d!['max_discount_amount']}') ?? 0)}');
+        text: d?['max_discount_amount'] == null ? '' : _n(num.tryParse('${d!['max_discount_amount']}') ?? 0));
+    final search = TextEditingController();
     var type = '${d?['discount_type'] ?? 'percentage'}';
+    var wholeMenu = '${d?['menu_item_ids'] ?? ''}'.trim().isEmpty;
+    final chosen = <String>{
+      for (final x in '${d?['menu_item_ids'] ?? ''}'.split(',')) if (x.trim().isNotEmpty) x.trim()
+    };
+    DateTime? starts = d?['starts_at'] == null ? null : DateTime.tryParse('${d!['starts_at']}')?.toLocal();
+    DateTime? ends = d?['ends_at'] == null ? null : DateTime.tryParse('${d!['ends_at']}')?.toLocal();
     String? err;
     StateSetter? refresh;
+
+    Future<void> pickDate(bool isStart, StateSetter setSt) async {
+      final now = DateTime.now();
+      final first = isStart ? DateTime(now.year - 1) : (starts ?? now);
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: (isStart ? starts : ends) ?? now,
+        firstDate: first,
+        lastDate: DateTime(now.year + 3),
+      );
+      if (picked == null) return;
+      setSt(() {
+        if (isStart) {
+          starts = picked;
+          if (ends != null && ends!.isBefore(picked)) ends = null;
+        } else {
+          ends = picked;
+        }
+      });
+    }
 
     await showFormSheet(
       context,
@@ -96,6 +147,11 @@ class _DiscountsPageState extends State<DiscountsPage> {
       saveLabel: isNew ? 'تشغيل الخصم' : 'حفظ',
       child: StatefulBuilder(builder: (ctx, setSt) {
         refresh = setSt;
+        final items = _allItems();
+        final q = search.text.trim();
+        final shown = q.isEmpty
+            ? items
+            : items.where((it) => '${it['name']}'.contains(q) || '${it['_cat']}'.contains(q)).toList();
         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextField(controller: title, decoration: const InputDecoration(labelText: 'عنوان الخصم', hintText: 'مثال: خصم ٢٠٪ على البرجر')),
           const SizedBox(height: 12),
@@ -132,7 +188,107 @@ class _DiscountsPageState extends State<DiscountsPage> {
               decoration: const InputDecoration(labelText: 'أقصى خصم بالجنيه (اختياري)'),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
+          const Text('الخصم على إيه؟',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
+          const SizedBox(height: 6),
+          Row(children: [
+            ChoiceChip(
+              label: const Text('المنيو كله'),
+              selected: wholeMenu,
+              onSelected: (_) => setSt(() => wholeMenu = true),
+            ),
+            const SizedBox(width: 8),
+            ChoiceChip(
+              label: const Text('أصناف مختارة'),
+              selected: !wholeMenu,
+              onSelected: (_) => setSt(() => wholeMenu = false),
+            ),
+          ]),
+          if (!wholeMenu) ...[
+            const SizedBox(height: 8),
+            if (items.isEmpty)
+              const Text('مفيش أصناف فى المنيو لسه. ضيف أصناف الأول وبعدين اعمل خصم عليها.',
+                  style: TextStyle(fontSize: 12, color: kMuted, height: 1.7))
+            else ...[
+              TextField(
+                controller: search,
+                onChanged: (_) => setSt(() {}),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.search, size: 18),
+                  labelText: 'دوّر على صنف',
+                ),
+              ),
+              Row(children: [
+                Expanded(
+                  child: Text('مختار ${chosen.length} من ${items.length}',
+                      style: const TextStyle(fontSize: 12, color: kMuted)),
+                ),
+                TextButton(
+                  onPressed: () => setSt(() => chosen.addAll(items.map((it) => '${it['id']}'))),
+                  child: const Text('اختار الكل', style: TextStyle(fontSize: 12)),
+                ),
+                TextButton(
+                  onPressed: () => setSt(() => chosen.clear()),
+                  child: const Text('مسح', style: TextStyle(fontSize: 12)),
+                ),
+              ]),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: SingleChildScrollView(
+                  child: Column(children: [
+                    for (final it in shown)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: chosen.contains('${it['id']}'),
+                        onChanged: (v) => setSt(() {
+                          if (v == true) {
+                            chosen.add('${it['id']}');
+                          } else {
+                            chosen.remove('${it['id']}');
+                          }
+                        }),
+                        title: Text('${it['name']}', style: const TextStyle(fontSize: 13)),
+                        subtitle: Text('${it['_cat']}',
+                            style: const TextStyle(fontSize: 11, color: kMuted)),
+                      ),
+                  ]),
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 14),
+          const Text('مدة الخصم',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => pickDate(true, setSt),
+                icon: const Icon(Icons.event, size: 16),
+                label: Text('من ${_d(starts)}', style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => pickDate(false, setSt),
+                icon: const Icon(Icons.event_available, size: 16),
+                label: Text('لحد ${_d(ends)}', style: const TextStyle(fontSize: 12)),
+              ),
+            ),
+          ]),
+          if (ends != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => setSt(() => ends = null),
+                child: const Text('مسح تاريخ النهاية', style: TextStyle(fontSize: 12)),
+              ),
+            ),
+          const SizedBox(height: 8),
           const Text(
             'الخصم بيسرى على طول من غير موافقة، والمنصة بتشوفه وتقدر توقفه.',
             style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
@@ -161,6 +317,16 @@ class _DiscountsPageState extends State<DiscountsPage> {
           refresh?.call(() {});
           return false;
         }
+        if (!wholeMenu && chosen.isEmpty) {
+          err = 'اختار صنف واحد على الأقل، أو خلّى الخصم على المنيو كله';
+          refresh?.call(() {});
+          return false;
+        }
+        if (starts != null && ends != null && !ends!.isAfter(starts!)) {
+          err = 'تاريخ النهاية لازم يكون بعد البداية';
+          refresh?.call(() {});
+          return false;
+        }
         final body = <String, dynamic>{
           'title': title.text.trim(),
           'discount_type': type,
@@ -169,6 +335,9 @@ class _DiscountsPageState extends State<DiscountsPage> {
           'max_discount_amount': type == 'percentage' && maxDisc.text.trim().isNotEmpty
               ? num.tryParse(maxDisc.text.trim())
               : null,
+          'menu_item_ids': wholeMenu || chosen.isEmpty ? null : chosen.join(','),
+          'starts_at': _isoStart(starts),
+          'ends_at': _isoEnd(ends),
         };
         try {
           if (isNew) {
