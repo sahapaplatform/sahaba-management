@@ -8,6 +8,17 @@ import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
 
 /// نظرة عامة: أرقام النهاردة، حالة الباقة، وآخر الطلبات.
+/// متوسط الفاتورة: مبيعات اليوم مقسومة على عدد الطلبات اللي اتحسبت فعلًا.
+/// الطلب الملغي مالوش مبيعات، فمايصحّش يبقى في المقام: كان بيقلل المتوسط
+/// (٣٦٩.٧٠ ÷ ٤ = ٩٢.٤٣ بدل ١٢٣.٢٣) والتقارير بتقول الرقم الصح.
+num averageInvoice(List<Map<String, dynamic>> today) {
+  final counted = today.where((o) => '${o['status']}' != 'cancelled');
+  if (counted.isEmpty) return 0;
+  final sales =
+      counted.fold<num>(0, (a, o) => a + (num.tryParse('${o['total'] ?? 0}') ?? 0));
+  return sales / counted.length;
+}
+
 class OverviewPage extends StatefulWidget {
   const OverviewPage({super.key});
   @override
@@ -42,7 +53,7 @@ class _OverviewPageState extends State<OverviewPage> {
             .where((o) => '${o['status']}' != 'cancelled')
             .fold<num>(0, (a, o) => a + (num.tryParse('${o['total'] ?? 0}') ?? 0));
         final fresh = today.where((o) => '${o['status']}' == 'new').length;
-        final avg = today.isEmpty ? 0 : sales / today.length;
+        final avg = averageInvoice(today);
 
         return ListView(
           padding: const EdgeInsets.all(18),
