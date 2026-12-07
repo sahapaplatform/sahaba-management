@@ -50,8 +50,11 @@ jobs:
       - name: Deploy
         env:
           PROJECT: sahaba-cloud
+          SITE: sahaba-management-app
           CHANNEL: ${{ inputs.channel || 'live' }}
         run: |
+          # الموقع بيتعمل مرة واحدة لو مش موجود (أمر idempotent)
+          npx -y firebase-tools@latest hosting:sites:create "$SITE" --project "$PROJECT" --non-interactive || true
           if [ "$CHANNEL" = "live" ]; then
             npx -y firebase-tools@latest deploy --only hosting --project "$PROJECT" --non-interactive
           else
