@@ -10,7 +10,6 @@ import '../../../core/widgets/feedback.dart';
 List<({String status, String label, bool primary})> nextSteps(Map<String, dynamic> o) => const [];
 
 bool canCancel(Map<String, dynamic> o) => false;
-    !['delivered', 'cancelled'].contains('${o['status']}');
 
 /// تنفيذ تغيير حالة مع تأكيد عند الإلغاء ورسالة واضحة عند الفشل.
 Future<void> applyStatus(BuildContext context, Map<String, dynamic> o, String status) async {
