@@ -29,11 +29,10 @@ class _AdsPageState extends State<AdsPage> {
     final cats = ((data['categories'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
-    if (cats.isEmpty) {
-      toast(context, 'مفيش تصنيفات متاحة للإعلان دلوقتى', error: true);
-      return;
-    }
-    String? catId = '${cats.first['id']}';
+    // «كل التصنيفات» مفتاح محلى فى الفورم بس؛ بيتبعت للسيرفر category_id = null.
+    // ده الخيار الافتراضى لأن أكتر العملاء مبيفتحوش تصنيف أصلاً.
+    const allKey = 'all';
+    String? catId = allKey;
     final days = TextEditingController(text: '7');
     final note = TextEditingController();
     String? err;
@@ -51,6 +50,7 @@ class _AdsPageState extends State<AdsPage> {
               initialValue: catId,
               decoration: const InputDecoration(labelText: 'التصنيف'),
               items: [
+                const DropdownMenuItem(value: allKey, child: Text('كل التصنيفات')),
                 for (final c in cats)
                   DropdownMenuItem(value: '${c['id']}', child: Text('${c['name']}')),
               ],
@@ -70,6 +70,7 @@ class _AdsPageState extends State<AdsPage> {
             ),
             const SizedBox(height: 10),
             const Text(
+              '«كل التصنيفات» بيظهر لكل العملاء على الرئيسية، مش جوه تصنيف واحد بس. '
               'الطلب بيتبعت للمنصة، وبعد الموافقة بيتشغّل. الدفع بيتم برة النظام مع فريق سحابة.',
               style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
             ),
@@ -84,7 +85,7 @@ class _AdsPageState extends State<AdsPage> {
         }
         try {
           await repo.requestAd({
-            'category_id': catId,
+            'category_id': catId == allKey ? null : catId,
             'days': d,
             if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
           });
@@ -207,7 +208,7 @@ class _CampaignRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${c['category_name'] ?? '—'}',
+              Text(c['category_id'] == null ? 'كل التصنيفات' : '${c['category_name'] ?? '—'}',
                   style: const TextStyle(
                       fontSize: 13.5, fontWeight: FontWeight.w700, color: kInk)),
               Text(
@@ -251,7 +252,7 @@ class _RequestRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${r['category_name'] ?? '—'} • ${r['days'] ?? 0} يوم',
+              Text('${r['category_id'] == null ? 'كل التصنيفات' : (r['category_name'] ?? '—')} • ${r['days'] ?? 0} يوم',
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
               Text('${dateOf('${r['created_at']}')}',
