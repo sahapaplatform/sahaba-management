@@ -101,7 +101,7 @@ class _OverviewPageState extends State<OverviewPage> {
                       width: w,
                       child: _PlanCard(
                         sub: repo.subscription,
-                        hidden: repo.accountsHidden,
+                        error: repo.accountsError,
                         loading: repo.accountsLoading,
                       ),
                     ),
@@ -134,9 +134,9 @@ class _OverviewPageState extends State<OverviewPage> {
 
 class _PlanCard extends StatelessWidget {
   final Map<String, dynamic>? sub;
-  final bool hidden;
+  final bool error;
   final bool loading;
-  const _PlanCard({required this.sub, required this.hidden, required this.loading});
+  const _PlanCard({required this.sub, required this.error, required this.loading});
 
   @override
   Widget build(BuildContext context) {
@@ -146,13 +146,13 @@ class _PlanCard extends StatelessWidget {
         child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
       );
     }
-    if (hidden) {
+    if (error) {
       return const StatCard(
         label: 'الباقة',
         value: '—',
         icon: Icons.workspace_premium_outlined,
         color: kMuted,
-        sub: 'مش ظاهرة من إعدادات المنصة',
+        sub: 'مقدرناش نجيب الباقة، جرّب تحديث',
       );
     }
     final s = sub;

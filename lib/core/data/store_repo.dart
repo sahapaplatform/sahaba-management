@@ -44,7 +44,6 @@ class StoreRepo extends ChangeNotifier {
   Map<String, dynamic>? billing;
   bool accountsLoading = false;
   bool accountsError = false;
-  bool accountsHidden = false;
 
   // ---------- التقارير ----------
   Map<String, dynamic>? report;
@@ -75,7 +74,6 @@ class StoreRepo extends ChangeNotifier {
     report = null;
     storeInfo = null;
     ads = null;
-    accountsHidden = false;
     hasOlder = false;
     _oldest = null;
     ordersAt = null;
@@ -328,34 +326,23 @@ class StoreRepo extends ChangeNotifier {
       subscription = s['subscription'] is Map
           ? Map<String, dynamic>.from(s['subscription'] as Map)
           : null;
-      accountsHidden = false;
       accountsError = false;
-    } on ApiError catch (e) {
-      if (e.accountsHidden) {
-        // الأدمن قافل كارت الحسابات للمتجر: مفيش اشتراك ولا حسابات تتعرض.
-        accountsHidden = true;
-        subscription = null;
-        billing = null;
-      } else {
-        _fail(e);
-        accountsError = true;
-      }
     } catch (e) {
+      // كارت الاشتراك وكارت الحسابات قاعدين فى لوحة التاجر بشكل دايم — كلام
+      // أحمد 2026-12-07: إخفاؤهم بيخص تطبيق العميل/الاستقبال بس. فمهما رجّع
+      // السيرفر (STORE_ACCOUNTS_HIDDEN) إحنا مابنخفيش الكروت هنا خالص؛ بنعرض
+      // خطأ وزرار «حاول تاني» والمتجر يفضل شايف مكانهم.
       _fail(e);
       accountsError = true;
     }
     try {
-      if (!accountsHidden) {
-        final acc = _account ?? await MerchantApi.get('merchant/account');
-        billing = {
-          'balance': acc['balance'],
-          'month_total': acc['month_total'],
-          'due': acc['due'],
-          'expired': acc['expired'],
-        };
-      }
-    } on ApiError catch (e) {
-      if (e.accountsHidden) accountsHidden = true;
+      final acc = _account ?? await MerchantApi.get('merchant/account');
+      billing = {
+        'balance': acc['balance'],
+        'month_total': acc['month_total'],
+        'due': acc['due'],
+        'expired': acc['expired'],
+      };
     } catch (_) {}
     accountsLoading = false;
     notifyListeners();
