@@ -12,6 +12,23 @@ const kDanger = Color(0xFFDC2626);
 const kWarn = Color(0xFFD97706);
 const kInfo = Color(0xFF2563EB);
 
+/// أبيض صريح — كان `Colors.white` متفرق في الشاشات.
+const kWhite = Color(0xFFFFFFFF);
+
+/// خلفية صف/خانة جوّه كارت (كانت في availability وhours وaddons وتفاصيل الطلب).
+const kSurfaceSoft = Color(0xFFF8FAF9);
+
+/// مسار السويتش وهو مقفول.
+const kSwitchTrack = Color(0xFFCBD5CE);
+
+// ===== شريط تنبيه الحساب في الـshell =====
+const kBannerBg = Color(0xFFFFF4E5);
+const kBannerIcon = Color(0xFFB26A00);
+const kBannerText = Color(0xFF7A4A00);
+
+/// ملاحظة سقف الطلبات في شاشة الاشتراك.
+const kCapNote = Color(0xFF8A5A00);
+
 /// ألوان حالات الطلب — نفس ترتيب تطبيق الاستقبال.
 Color statusColor(String s) => switch (s) {
       'new' => const Color(0xFFD97706),
