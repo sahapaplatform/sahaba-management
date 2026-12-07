@@ -248,6 +248,51 @@ class StoreRepo extends ChangeNotifier {
     }
   }
 
+  // ===================== الخصومات =====================
+  // التاجر بيعمل خصم على منيوه، وبيسرى على طول من غير موافقة المنصة.
+  // نفس جدول discounts اللى الأدمن بيكتب فيه، فشاشة المنصة بتشوفه فورًا.
+
+  List<Map<String, dynamic>> discounts = [];
+  bool discountsLoading = false;
+  bool discountsError = false;
+
+  Future<void> loadDiscounts({bool quiet = false}) async {
+    if (!quiet) {
+      discountsLoading = true;
+      discountsError = false;
+      notifyListeners();
+    }
+    try {
+      final j = await MerchantApi.get('merchant/discounts');
+      discounts = ((j['discounts'] as List?) ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      discountsError = false;
+    } catch (e) {
+      _fail(e);
+      discountsError = true;
+      discounts = [];
+    } finally {
+      discountsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> createDiscount(Map<String, dynamic> body) async {
+    await MerchantApi.send('POST', 'merchant/discounts', body: body);
+    await loadDiscounts(quiet: true);
+  }
+
+  Future<void> updateDiscount(String id, Map<String, dynamic> patch) async {
+    await MerchantApi.send('PATCH', 'merchant/discounts/$id', body: patch);
+    await loadDiscounts(quiet: true);
+  }
+
+  Future<void> deleteDiscount(String id) async {
+    await MerchantApi.send('DELETE', 'merchant/discounts/$id');
+    await loadDiscounts(quiet: true);
+  }
+
   // ===================== المواعيد =====================
 
   Future<void> loadHours({bool quiet = false}) async {
@@ -637,9 +682,25 @@ class StoreRepo extends ChangeNotifier {
     await loadMenu(quiet: true);
   }
 
-  Future<void> deleteVariant(String id) async {
-    await MerchantApi.send('DELETE', 'merchant/variants/$id');
+  /// مسح حجم. بنبعت سعر الصنف نفسه مع المسح عشان السيرفر لما آخر حجم
+  /// يتمسح يرجّع الصنف للسعر اللى التاجر شايفه فى الفورم، مش لسعر الحجم
+  /// اللى اتمسح.
+  Future<void> deleteVariant(String id, {num? price}) async {
+    await MerchantApi.send('DELETE', 'merchant/variants/$id',
+        body: price == null ? null : {'price': price});
     await loadMenu(quiet: true);
+  }
+
+  /// سعر الصنف الحالى من آخر منيو محمّل. بيتقرا وقت المسح عشان يبقى السعر
+  /// المحفوظ على السيرفر، مش اللى مكتوب فى الخانة ولسه ماتحفظش.
+  num itemPrice(String itemId) {
+    for (final c in menu) {
+      for (final i in ((c['items'] as List?) ?? const [])) {
+        final m = i as Map;
+        if ('${m['id']}' == itemId) return num.tryParse('${m['price']}') ?? 0;
+      }
+    }
+    return 0;
   }
 
   /// أحجام صنف من آخر منيو محمّل (بعد أى تعديل بيبقى محدّث).

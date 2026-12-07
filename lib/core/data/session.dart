@@ -20,22 +20,51 @@ class Session extends ChangeNotifier {
   bool get signedIn => store != null;
 
   /// بنقرا التوكن والمتجر من تخزين المتصفح قبل أول رسمة.
+  ///
+  /// التخزين ده بيتكتب من إصدارات مختلفة من اللوحة، فالقيمة ممكن تكون محفوظة
+  /// بشكل قديم (خريطة بدل نص). قراءة `getString` بترمى TypeError في الحالة دى
+  /// والرسمة بتقف على اللوجو للأبد من غير أى رسالة، فبنقرا بحذر: أى قيمة مش
+  /// نص، أو نص مش JSON، بتتمسح والشاشة تروح لشاشة الكود بدل ما اللوحة تقع.
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString(Config.tokenKey);
-    final s = prefs.getString(Config.storeKey);
-    if (t != null && s != null) {
-      Api.token = t;
-      try {
-        store = Map<String, dynamic>.from(jsonDecode(s) as Map);
-      } catch (_) {
-        store = null;
-      }
-      // توكن قديم ومتجر متوقف: أول نداء هيرجّع 403 ونطلع برة بهدوء.
+    String? t;
+    String? s;
+    try {
+      t = _asText(prefs.get(Config.tokenKey));
+      s = _asText(prefs.get(Config.storeKey));
+    } catch (_) {
+      t = null;
+      s = null;
     }
+    Map<String, dynamic>? parsed;
+    if (t != null && s != null) {
+      try {
+        final d = jsonDecode(s);
+        if (d is Map) parsed = Map<String, dynamic>.from(d);
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    if (t == null || parsed == null) {
+      // جلسة بشكل قديم أو ناقصة: بنمسحها ونرجع لشاشة الدخول.
+      await prefs.remove(Config.tokenKey);
+      await prefs.remove(Config.storeKey);
+      Api.token = null;
+      store = null;
+      ready = true;
+      notifyListeners();
+      return;
+    }
+    Api.token = t;
+    store = parsed;
+    // توكن قديم ومتجر متوقف: أول نداء هيرجّع 403 ونطلع برة بهدوء.
     ready = true;
     notifyListeners();
   }
+
+  /// القيمة من التخزين كنص. أى شكل تانى (خريطة/قائمة/رقم) مش صالح كجلسة،
+  /// فبيرجع null بدل ما يرمى.
+  static String? _asText(Object? v) => v is String ? v : null;
 
   Future<bool> login(String code) async {
     if (busy) return false;
