@@ -4,3 +4,8 @@ dist/
 .packages
 *.log
 .idea/
+
+
+# Local env files (never commit secrets)
+.env
+.env.*
