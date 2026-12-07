@@ -252,6 +252,15 @@ class _ItemTile extends StatelessWidget {
     final groups = ((it['modifier_groups'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+    final variants = ((it['variants'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final bySize = it['pricing_mode'] == 'variants' && variants.isNotEmpty;
+    final priceLabel = bySize
+        ? 'يبدأ من ${money(variants
+            .map((v) => num.tryParse('${v['price']}') ?? 0)
+            .reduce((a, b) => a < b ? a : b))}'
+        : money(num.tryParse('${it['price'] ?? 0}') ?? 0);
     final img = '${it['image_url'] ?? ''}';
     final available = it['is_available'] == true;
 
@@ -292,7 +301,7 @@ class _ItemTile extends StatelessWidget {
                   Text('${it['name']}',
                       style: const TextStyle(
                           fontSize: 13.5, fontWeight: FontWeight.w700, color: kInk)),
-                  Text(money(num.tryParse('${it['price'] ?? 0}')),
+                  Text(priceLabel,
                       style: const TextStyle(
                           fontSize: 12.5, color: kBrand, fontWeight: FontWeight.w700)),
                 ],
@@ -321,6 +330,20 @@ class _ItemTile extends StatelessWidget {
               child: Text('${it['description']}',
                   style: const TextStyle(fontSize: 11.5, color: kMuted)),
             ),
+          if (bySize)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final v in variants)
+                    Pill(
+                        '${v['name']} • ${money(num.tryParse('${v['price']}') ?? 0)}',
+                        v['is_available'] == false ? kMuted : kBrand),
+                ],
+              ),
+            ),
           if (groups.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -330,7 +353,7 @@ class _ItemTile extends StatelessWidget {
                 children: [
                   for (final g in groups)
                     Pill('${g['name']} • ${((g['options'] as List?) ?? const []).length} خيار',
-                        kBrandTint),
+                        kBrand),
                 ],
               ),
             ),
