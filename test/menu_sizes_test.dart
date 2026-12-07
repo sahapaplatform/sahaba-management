@@ -193,4 +193,21 @@ void main() {
     expect(srv.calls.any((c) => c.startsWith('DELETE ') && c.contains('/variants/v1')), isTrue);
     expect(find.text('وسط'), findsNothing);
   });
+
+  testWidgets('مسح حجم بيبعت سعر الصنف نفسه مع الطلب', (t) async {
+    await _pump(t);
+    await t.tap(find.text('تعديل').first);
+    await t.pumpAndSettle();
+
+    await t.tap(find.byTooltip('مسح الحجم').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('مسح الحجم'));
+    await t.pumpAndSettle();
+
+    // آخر حجم لما يتمسح السيرفر بيرجّع الصنف لسعر «الصنف»، فلازم يوصله
+    // السعر ده مع المسح (سعر الصنف i1 = 50، والحجم المتمسح سعره 50).
+    final del = srv.calls.firstWhere(
+        (c) => c.startsWith('DELETE ') && c.contains('/variants/v1'));
+    expect(del.contains('"price":50'), isTrue);
+  });
 }

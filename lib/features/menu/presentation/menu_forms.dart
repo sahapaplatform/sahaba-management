@@ -505,7 +505,7 @@ Widget _sizesSection(BuildContext context, String itemId, void Function(void Fun
               tooltip: 'تعديل الحجم',
             ),
             IconButton(
-              onPressed: () => _deleteVariant(context, v, setSt),
+              onPressed: () => _deleteVariant(context, v, itemId, setSt),
               icon: const Icon(Icons.delete_outline, size: 17),
               tooltip: 'مسح الحجم',
             ),
@@ -579,9 +579,10 @@ Future<void> _variantSheet(BuildContext context, String itemId, Map<String, dyna
   );
 }
 
-/// مسح حجم: بيرجع تأكيد الأول لأن العميل هيفقد المقاس ده.
+/// مسح حجم: بيرجع تأكيد الأول لأن العميل هيفقد المقاس ده. سعر الصنف
+/// بيتبعت مع المسح عشان لما آخر حجم يتمسح الصنف يرجع لسعره هو.
 Future<void> _deleteVariant(BuildContext context, Map<String, dynamic> v,
-    void Function(void Function()) setSt) async {
+    String itemId, void Function(void Function()) setSt) async {
   final ok = await confirm(
     context,
     'مسح الحجم «${v['name']}»؟',
@@ -591,7 +592,8 @@ Future<void> _deleteVariant(BuildContext context, Map<String, dynamic> v,
   );
   if (ok != true) return;
   try {
-    await StoreRepo.i.deleteVariant('${v['id']}');
+    await StoreRepo.i.deleteVariant('${v['id']}',
+        price: StoreRepo.i.itemPrice(itemId));
     setSt(() {});
     if (context.mounted) toast(context, 'اتمسح الحجم');
   } catch (_) {

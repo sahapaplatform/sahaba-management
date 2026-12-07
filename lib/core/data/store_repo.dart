@@ -637,9 +637,25 @@ class StoreRepo extends ChangeNotifier {
     await loadMenu(quiet: true);
   }
 
-  Future<void> deleteVariant(String id) async {
-    await MerchantApi.send('DELETE', 'merchant/variants/$id');
+  /// مسح حجم. بنبعت سعر الصنف نفسه مع المسح عشان السيرفر لما آخر حجم
+  /// يتمسح يرجّع الصنف للسعر اللى التاجر شايفه فى الفورم، مش لسعر الحجم
+  /// اللى اتمسح.
+  Future<void> deleteVariant(String id, {num? price}) async {
+    await MerchantApi.send('DELETE', 'merchant/variants/$id',
+        body: price == null ? null : {'price': price});
     await loadMenu(quiet: true);
+  }
+
+  /// سعر الصنف الحالى من آخر منيو محمّل. بيتقرا وقت المسح عشان يبقى السعر
+  /// المحفوظ على السيرفر، مش اللى مكتوب فى الخانة ولسه ماتحفظش.
+  num itemPrice(String itemId) {
+    for (final c in menu) {
+      for (final i in ((c['items'] as List?) ?? const [])) {
+        final m = i as Map;
+        if ('${m['id']}' == itemId) return num.tryParse('${m['price']}') ?? 0;
+      }
+    }
+    return 0;
   }
 
   /// أحجام صنف من آخر منيو محمّل (بعد أى تعديل بيبقى محدّث).
