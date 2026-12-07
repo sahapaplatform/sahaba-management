@@ -63,7 +63,8 @@ class _LoginFormState extends State<_LoginForm> {
                         const SizedBox(height: 4),
                         const Text('ادخل كود المتجر عشان تشوف طلباتك ومنيوك وتقاريرك',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
+                            style: TextStyle(
+                                fontSize: 14.5, color: kMutedStrong, height: 1.6)),
                         const SizedBox(height: 22),
                         TextField(
                           controller: _code,

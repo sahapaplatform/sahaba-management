@@ -6,6 +6,10 @@ const kBrandSoft = Color(0x1A0F6944);
 const kBrandTint = Color(0xFFEFF6F1);
 const kInk = Color(0xFF1A2B22);
 const kMuted = Color(0xFF6B7A71);
+
+/// نفس الرمادي بس أغمق شوية — للسطور التوضيحية الصغيرة اللي كانت بتتقري غلط
+/// (شكوى 2026-12-07: سطر «تشوف» تحت عنوان شاشة الدخول).
+const kMutedStrong = Color(0xFF4C5B53);
 const kLine = Color(0xFFE4EAE6);
 const kBg = Color(0xFFF4F7F5);
 const kDanger = Color(0xFFDC2626);
