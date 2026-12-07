@@ -14,7 +14,21 @@ import 'package:sahaba_merchant/features/subscription/presentation/subscription_
 /// كروت الاشتراك والحسابات فى لوحة التاجر ثابتة مهما كانت إعدادات الإخفاء
 /// (قرار أحمد 2026-12-07: الإخفاء بيخص تطبيق العميل/الاستقبال بس).
 class CardsServer {
-  CardsServer({this.accountStatus = 200});
+  CardsServer({this.accountStatus = 200, Map<String, dynamic>? subscription})
+      : subscription = subscription ?? _defaultSubscription;
+
+  /// اشتراك افتراضى كامل الحقول — الاختبارات بتبدله باشتراك زى اللى بيرجع
+  /// من الـapi فعلاً (من غير days_left ولا duration_days).
+  static const Map<String, dynamic> _defaultSubscription = {
+    'plan_name': 'باقة سنوية',
+    'status': 'active',
+    'days_left': 30,
+    'duration_days': 365,
+    'starts_at': '2026-12-01T00:00:00Z',
+    'ends_at': '2027-12-01T00:00:00Z',
+  };
+
+  final Map<String, dynamic> subscription;
 
   /// 200 = الحالة الطبيعية، 403 = السيرفر بيرفض بكود STORE_ACCOUNTS_HIDDEN.
   int accountStatus;
@@ -45,14 +59,7 @@ class CardsServer {
             }, accountStatus);
           }
           return _json({
-            'subscription': {
-              'plan_name': 'باقة سنوية',
-              'status': 'active',
-              'days_left': 30,
-              'duration_days': 365,
-              'starts_at': '2026-12-01T00:00:00Z',
-              'ends_at': '2027-12-01T00:00:00Z',
-            },
+            'subscription': subscription,
             'balance': 0,
             'month_total': 0,
             'due': false,
@@ -120,5 +127,31 @@ void main() {
     await _pump(t, const OverviewPage());
     expect(find.text('مش ظاهرة من إعدادات المنصة'), findsNothing);
     expect(find.text('مقدرناش نجيب الباقة، جرّب تحديث'), findsOneWidget);
+  });
+
+  testWidgets('نفس الاشتراك: الشاشتين مابيتناقضوش والأيام بتتحسب من التواريخ', (t) async {
+    // اشتراك زى اللى بيرجع من الـapi: مفيش days_left ولا duration_days
+    final now = DateTime.now();
+    String iso(DateTime d) => DateTime.utc(d.year, d.month, d.day, 12).toIso8601String();
+    final starts = now.subtract(const Duration(days: 6));
+    final ends = now.add(const Duration(days: 25));
+    start(CardsServer(subscription: {
+      'plan_name': 'باقة النسبة 5%',
+      'status': 'active',
+      'starts_at': iso(starts),
+      'ends_at': iso(ends),
+    }));
+
+    // شاشة الاشتراك: ساري، والأيام محسوبة من التواريخ
+    await _pump(t, const SubscriptionPage());
+    expect(find.text('ساري'), findsOneWidget);
+    expect(find.text('25 يوم'), findsOneWidget);
+    expect(find.text('31 يوم'), findsOneWidget);
+    expect(find.textContaining('منتهي'), findsNothing);
+
+    // والنظرة العامة بتقول نفس الكلام
+    await _pump(t, const OverviewPage());
+    expect(find.text('فاضل 25 يوم'), findsOneWidget);
+    expect(find.text('منتهية'), findsNothing);
   });
 }
