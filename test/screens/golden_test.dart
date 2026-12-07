@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sahaba_merchant/app/theme.dart';
@@ -179,8 +179,53 @@ Future<void> _pump(
   }
 }
 
+/// شاشة الطلبات فيها سطر «آخر تحديث ٠١:٣٤ م» بساعة حقيقية، فمقارنة بكسل بكسل
+/// هتفشل مع الوقت. المقارنة هنا بتفضل بكسل بكسل زي العادي، والاستثناء الوحيد إن
+/// كل الفرق يكون محصور في مستطيل صغير جوه أعلى الشاشة (سطر الساعة). أي فرق تاني،
+/// أو فرق كبير، بيرجع فشل عادي.
+class _ClockLineComparator extends LocalFileComparator {
+  _ClockLineComparator(super.testFile);
+
+  @override
+  Future<bool> compare(Uint8List imageBytes, Uri golden) async {
+    if (!golden.path.contains('orders_')) {
+      return super.compare(imageBytes, golden);
+    }
+    final goldenBytes = await getGoldenBytes(golden);
+    final actual = img.decodePng(imageBytes);
+    final expected = img.decodePng(Uint8List.fromList(goldenBytes));
+    if (actual == null || expected == null) return false;
+    if (actual.width != expected.width || actual.height != expected.height) {
+      return false;
+    }
+
+    var diff = 0;
+    var minX = actual.width, minY = actual.height, maxX = 0, maxY = 0;
+    for (var y = 0; y < actual.height; y++) {
+      for (var x = 0; x < actual.width; x++) {
+        final pa = actual.getPixel(x, y);
+        final pb = expected.getPixel(x, y);
+        if (pa.r != pb.r || pa.g != pb.g || pa.b != pb.b || pa.a != pb.a) {
+          diff++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (diff == 0) return true;
+
+    // مستطيل سطر الساعة: أعلى الشاشة، سطر واحد قصير.
+    final inClockLine = maxY < 140 && (maxY - minY) < 40 && (maxX - minX) < 340;
+    return inClockLine && diff < 4000;
+  }
+}
+
 void main() {
   setUpAll(() async {
+    final base = goldenFileComparator as LocalFileComparator;
+    goldenFileComparator = _ClockLineComparator(base.basedir.resolve('screens/'));
     await initializeDateFormatting('ar');
     await _loadFonts();
   });

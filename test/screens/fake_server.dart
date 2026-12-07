@@ -76,7 +76,12 @@ class FakeServer {
         },
       };
 
-  final orders = <Map<String, dynamic>>[
+  /// تواريخ الطلبات بتتحسب من دلوقتي بفرق ثابت، عشان نص «قبل ٣ ساعات»
+  /// يفضل زي ما هو مهما اتاخدت اللقطة.
+  String _ago(Duration d) =>
+      DateTime.now().toUtc().subtract(d).toIso8601String();
+
+  List<Map<String, dynamic>> get orders => [
     {
       'id': 'o1',
       'order_number': 118,
@@ -91,7 +96,7 @@ class FakeServer {
       'payment_status': 'unpaid',
       'customer_name': 'محمود سيد',
       'customer_phone': '01122334455',
-      'created_at': '2026-12-07T15:40:00Z',
+      'created_at': _ago(const Duration(hours: 3)),
       'delivery_address': 'سموحة، شارع فوزي معاذ',
       'address_landmark': 'أمام الصيدلية',
       'building_number': '12',
@@ -138,7 +143,7 @@ class FakeServer {
       'payment_status': 'unpaid',
       'customer_name': 'سارة إبراهيم',
       'customer_phone': '01055443322',
-      'created_at': '2026-12-07T15:10:00Z',
+      'created_at': _ago(const Duration(hours: 5)),
       'items': [
         {'name': 'تشيز برجر', 'quantity': 1, 'total_price': 95.0},
       ],
@@ -157,7 +162,7 @@ class FakeServer {
       'payment_status': 'paid',
       'customer_name': 'كريم فؤاد',
       'customer_phone': '01233445566',
-      'created_at': '2026-12-07T14:05:00Z',
+      'created_at': _ago(const Duration(hours: 9)),
       'delivery_address': 'العصافرة، شارع ٤٥',
       'items': [
         {'name': 'دبل برجر', 'quantity': 1, 'total_price': 210.0},
@@ -175,7 +180,7 @@ class FakeServer {
       'payment_status': 'unpaid',
       'customer_name': 'هدى مصطفى',
       'customer_phone': '01177889900',
-      'created_at': '2026-12-07T13:20:00Z',
+      'created_at': _ago(const Duration(days: 2)),
       'cancellation_reason': 'العميل مردش',
       'items': [
         {'name': 'كلاسيك برجر', 'quantity': 1, 'total_price': 120.0},
