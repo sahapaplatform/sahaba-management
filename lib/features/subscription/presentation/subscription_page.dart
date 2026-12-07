@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
 
 /// الاشتراك والفواتير: الباقة الحالية، استهلاك سقف الطلبات، والمستحق الشهرى
@@ -23,16 +24,22 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     repo.loadAccounts();
   }
 
-  Color _subColor(Map<String, dynamic>? s) {
-    if (s == null) return kMuted;
-    final status = '${s['status']}';
-    if (status == 'cancelled') return kMuted;
-    final left = (s['days_left'] as num?) ?? 0;
-    final dur = ((s['duration_days'] as num?) ?? 30).clamp(1, 100000);
-    final warn = (dur * 0.15).ceil().clamp(2, 14);
-    if (status == 'expired' || left <= 0) return kDanger;
-    if (left <= warn) return kWarn;
-    return kBrand;
+  Color _subColor(SubState st) {
+    switch (st.phase) {
+      case SubPhase.none:
+      case SubPhase.cancelled:
+        return kMuted;
+      case SubPhase.expired:
+        return kDanger;
+      case SubPhase.scheduled:
+        return kWarn;
+      case SubPhase.active:
+        final left = st.daysLeft;
+        if (left == null) return kBrand;
+        final dur = st.durationDays ?? 30;
+        final warn = (dur * 0.15).ceil().clamp(2, 14);
+        return left <= warn ? kWarn : kBrand;
+    }
   }
 
   @override
@@ -42,7 +49,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
       builder: (context, _) {
         final s = repo.subscription;
         final b = repo.billing;
-        final c = _subColor(s);
+        final st = subStateOf(s);
+        final c = _subColor(st);
 
         return ListView(
           padding: const EdgeInsets.all(18),
@@ -80,19 +88,13 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                                 style: const TextStyle(
                                     fontSize: 17, fontWeight: FontWeight.w800, color: kInk)),
                             const SizedBox(width: 8),
-                            Pill(
-                                '${s['status']}' == 'active'
-                                    ? 'ساري'
-                                    : '${s['status']}' == 'expired'
-                                        ? 'منتهي'
-                                        : 'ملغي',
-                                c),
+                            Pill(st.pill, c),
                           ]),
                           const SizedBox(height: 10),
                           _kv('بداية الاشتراك', dateOf('${s['starts_at']}')),
                           _kv('تاريخ الانتهاء', dateOf('${s['ends_at']}')),
-                          _kv('مدة الاشتراك', '${s['duration_days'] ?? '—'} يوم'),
-                          _kv('الأيام المتبقية', '${s['days_left'] ?? 0} يوم', strong: true, color: c),
+                          _kv('مدة الاشتراك', st.durationLabel),
+                          _kv('الأيام المتبقية', st.daysLabel, strong: true, color: c),
                           if (s['monthly_order_cap'] != null)
                             _kv('استهلاك سقف الطلبات',
                                 '${s['orders_used'] ?? 0} / ${s['monthly_order_cap']}'),

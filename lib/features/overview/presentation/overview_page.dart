@@ -4,6 +4,7 @@ import '../../../core/data/session.dart';
 import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
 
 /// نظرة عامة: أرقام النهاردة، حالة الباقة، وآخر الطلبات.
@@ -164,15 +165,18 @@ class _PlanCard extends StatelessWidget {
         color: kMuted,
       );
     }
-    final left = (s['days_left'] as num?) ?? 0;
-    final active = s['active'] == true;
-    final c = !active ? kDanger : (left <= 3 ? kWarn : kBrand);
+    final st = subStateOf(s);
+    final c = st.phase == SubPhase.expired || st.phase == SubPhase.cancelled
+        ? kDanger
+        : st.phase == SubPhase.scheduled
+            ? kMuted
+            : (st.live && st.daysLeft != null && st.daysLeft! <= 3 ? kWarn : kBrand);
     return StatCard(
       label: 'الباقة',
-      value: '${s['plan_name'] ?? '—'}',
+      value: st.planName.isEmpty ? '—' : st.planName,
       icon: Icons.workspace_premium_outlined,
       color: c,
-      sub: active ? 'فاضل $left يوم' : 'منتهية',
+      sub: st.shortLine,
     );
   }
 }
