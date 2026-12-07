@@ -35,6 +35,10 @@ class _OverviewView extends StatelessWidget {
         final sales = state.sales;
         final fresh = state.fresh;
         final avg = state.average;
+        // المقام اللي متوسط الفاتورة بيتقسم عليه: الطلبات المكتملة بس
+        // (الملغي مالوش مبيعات). بنكتبه على الكارت نفسه عشان الرقم ما يبانش
+        // متناقض مع كارت التقارير اللي بفترة تانية.
+        final completed = today.where((o) => '${o['status']}' != 'cancelled').length;
 
         return ListView(
           padding: const EdgeInsets.all(18),
@@ -71,8 +75,8 @@ class _OverviewView extends StatelessWidget {
                         // «عدد الطلبات» = كل اللي دخل النهاردة، بما فيه الملغي؛ والمكتمل بيتكتب جنبه.
                         // من غير كده التاجر بيشوف ٢ هنا و١٠ في الطلبات ومش عارف مين الصح.
                         sub: today.isEmpty
-                            ? 'مفيش طلبات'
-                            : '${today.length} طلب · ${today.where((o) => '${o['status']}' != 'cancelled').length} مكتمل',
+                            ? 'النهاردة · مفيش طلبات'
+                            : 'النهاردة · ${today.length} طلب · $completed مكتمل',
                       ),
                     ),
                     SizedBox(
@@ -82,7 +86,7 @@ class _OverviewView extends StatelessWidget {
                         value: intNum(fresh),
                         icon: Icons.notifications_active_outlined,
                         color: fresh > 0 ? kWarn : kMuted,
-                        sub: fresh > 0 ? 'مستنية تأكيدك' : 'مفيش جديد',
+                        sub: fresh > 0 ? 'النهاردة · مستنية تأكيدك' : 'النهاردة · مفيش جديد',
                       ),
                     ),
                     SizedBox(
@@ -92,6 +96,11 @@ class _OverviewView extends StatelessWidget {
                         value: money(avg),
                         icon: Icons.receipt_outlined,
                         color: kInfo,
+                        // الفترة والمقام على الكارت: ١٨٩.٩١ ÷ ٢ = ٩٤.٩٥ النهاردة،
+                        // وفي التقارير رقم تاني لفترة تانية — كل واحد مكتوب جنبه فترته.
+                        sub: completed == 0
+                            ? 'النهاردة · مفيش طلبات مكتملة'
+                            : 'النهاردة · من $completed طلب مكتمل',
                       ),
                     ),
                     SizedBox(

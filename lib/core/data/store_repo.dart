@@ -315,9 +315,18 @@ class StoreRepo extends ChangeNotifier {
     }
     try {
       final acc = _account ?? await MerchantApi.get('merchant/account');
+      // الخريطة دي هي عقد `merchant/account` اللي الكارت بيقرا منه: كل حقل
+      // السيرفر بيرجّعه وبنستخدمه لازم يتكتب هنا بالاسم. المفتاح الناقص بيرجع
+      // null والشاشة بتقول «مش متاح» — مش صفر. (باج ٢٠٢٦-١٢-٠٨: `delivered_orders`
+      // كان ناقص، فالكارت كان بيقول ٠ والمتجر عنده ٣٨ طلب متسلّم.)
+      // `cap_reached` جوه `subscription`، و`can_request_ads`/`support_whatsapp`
+      // بيقروا من `AccountRepo` على نفس النداء — مش محتاجينهم هنا.
       billing = {
         'balance': acc['balance'],
         'month_total': acc['month_total'],
+        // عدد الطلبات اللي اتسلمت الشهر ده، وتفصيل الدفتر بالنوع (month_totals).
+        'delivered_orders': acc['delivered_orders'],
+        'month_totals': acc['month_totals'],
         'due': acc['due'],
         'expired': acc['expired'],
         // أرقام المديونية من نفس الرد — السيرفر هو اللي بيحسبها.

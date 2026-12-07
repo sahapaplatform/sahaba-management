@@ -331,7 +331,12 @@ class _SubscriptionView extends StatelessWidget {
             ],
           ],
           const Divider(height: 20),
-          Text('طلبات اتسلمت الشهر ده: ${b['delivered_orders'] ?? 0}',
+          // العدد من `merchant/account` زي ما هو. لو المفتاح مش موجود خالص
+          // (سيرفر أقدم) بنقول «مش متاح» — الصفر الكذّاب أسوأ من رسالة الفشل.
+          Text(
+              b['delivered_orders'] == null
+                  ? 'طلبات اتسلمت الشهر ده: مش متاح'
+                  : 'طلبات اتسلمت الشهر ده: ${intNum(num.tryParse('${b['delivered_orders']}'))}',
               style: const TextStyle(fontSize: 12.5, color: kMuted)),
           if (s?['monthly_order_cap'] != null)
             Text('استهلاك السقف: ${s?['orders_used'] ?? 0} / ${s?['monthly_order_cap']}',
