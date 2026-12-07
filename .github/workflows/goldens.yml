@@ -1,0 +1,34 @@
+name: Goldens (CI environment)
+# توليد لقطات الـgolden على نفس بيئة الـCI بالظبط (Flutter 3.50.1 + TZ Africa/Cairo).
+# dispatch يدوي بس — مش بيشتغل لوحده ولا على push.
+# ليه: اللقطات المرسومة على جهاز مطوّر بتختلف عن رانر الـCI بأكتر من التسامح،
+# فأي تعديل بصري لازم يتولّد هنا الأول وبعدين يتحط في الفرع.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'الفرع اللي تتولّد عليه اللقطات (فاضي = الفرع اللي بيتشغل عليه)'
+        required: false
+        default: ''
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+      - run: flutter pub get
+      - name: Regenerate goldens
+        run: flutter test --update-goldens test/screens/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: goldens
+          path: test/screens/goldens
+          if-no-files-found: error
