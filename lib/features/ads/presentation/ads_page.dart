@@ -264,6 +264,23 @@ num? adDailyPrice(Map<String, dynamic> data, String? categoryId) {
   return n(data['daily_price']);
 }
 
+/// سطر إحصاءات الحملة. كل رقم من رد السيرفر، والمفتاح الناقص بيتكتب «مش متاح»
+/// مش صفر — «0 ظهور» بيقول للتاجر إن حملته مش بتظهر وهى بتظهر.
+String campaignStatsLine(Map<String, dynamic> c) {
+  num? n(Object? v) => v == null ? null : num.tryParse('$v');
+  const missing = 'مش متاح';
+  final used = n(c['days_used']);
+  final purchased = n(c['days_purchased']);
+  final days = (used == null || purchased == null)
+      ? missing
+      : '${used.toInt()} من ${purchased.toInt()} يوم';
+  final impressions = n(c['impressions_count']);
+  final clicks = n(c['clicks_count']);
+  final impText = impressions == null ? missing : '${impressions.toInt()} ظهور';
+  final clickText = clicks == null ? missing : '${clicks.toInt()} نقرة';
+  return '$days • $impText • $clickText';
+}
+
 /// الإجمالى قبل ما التاجر يبعت الطلب: عدد الأيام × سعر اليوم.
 class _PriceSummary extends StatelessWidget {
   final num? dailyPrice;
@@ -318,8 +335,7 @@ class _CampaignRow extends StatelessWidget {
               Text(c['category_id'] == null ? 'كل التصنيفات' : '${c['category_name'] ?? '—'}',
                   style: const TextStyle(
                       fontSize: 13.5, fontWeight: FontWeight.w700, color: kInk)),
-              Text(
-                  '${c['days_used'] ?? 0} من ${c['days_purchased'] ?? 0} يوم • ${c['impressions_count'] ?? 0} ظهور • ${c['clicks_count'] ?? 0} نقرة',
+              Text(campaignStatsLine(c),
                   style: const TextStyle(fontSize: 11.5, color: kMuted)),
             ],
           ),
