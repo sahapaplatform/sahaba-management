@@ -9,33 +9,54 @@ import 'package:sahaba_merchant/core/network/api.dart';
 import 'package:sahaba_merchant/core/network/merchant_api.dart';
 import 'package:sahaba_merchant/features/store/presentation/store_page.dart';
 
-/// سيرفر وهمى بيرد ببيانات متجر واحدة، وبيسجّل كل نداء بيتعمل عشان نتأكد
-/// إن الشاشة مابتبعتش أى تعديل.
+/// سيرفر وهمى بيرد بشكل دالة `merchant` الحقيقية، وبيقبل تعبئة خانة فاضية بس
+/// وبيرفض أى تعديل على خانة مليانة (نفس قاعدة السيرفر).
 class StoreServer {
+  StoreServer({Map<String, dynamic>? store, this.supportWhatsapp = ''})
+      : store = <String, dynamic>{
+          'id': 'r1',
+          'slug': 'burger-lab',
+          'name': 'برجر لاب',
+          'phone': '01001234567',
+          'address': 'سموحة، الإسكندرية',
+          'store_type': 'مطاعم',
+          'is_published': true,
+          'is_accepting_orders': false,
+          ...?store,
+        };
+
   final calls = <String>[];
-  final store = <String, dynamic>{
-    'id': 'r1',
-    'name': 'برجر لاب',
-    'slug': 'burger-lab',
-    'phone': '01001234567',
-    'address': 'سموحة، الإسكندرية',
-    'store_type': 'مطاعم',
-    'is_published': true,
-    'is_accepting_orders': false,
-  };
+  final Map<String, dynamic> store;
+  final String supportWhatsapp;
 
   http.Client client() => MockClient((req) async {
-        calls.add('${req.method} ${req.url.path}');
+        calls.add('${req.method} ${req.url.path} ${req.body}');
         if (req.method == 'GET' && req.url.path.endsWith('/store')) {
-          return _json({'store': store}, 200);
+          return _json({'store': store});
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/account')) {
+          return _json({
+            'support_whatsapp': supportWhatsapp,
+            'expired': false,
+            'due': false,
+            'balance': 0,
+          });
         }
         if (req.method == 'PATCH' && req.url.path.endsWith('/store')) {
-          return _json({'error': 'ADMIN_ONLY_FIELD'}, 403);
+          final b = Map<String, dynamic>.from(jsonDecode(req.body) as Map);
+          for (final k in const ['name', 'phone', 'address']) {
+            if (!b.containsKey(k)) continue;
+            if ('${store[k] ?? ''}'.trim().isNotEmpty) {
+              return _json({'error': 'ADMIN_ONLY_FIELD'}, 403);
+            }
+            store[k] = b[k];
+          }
+          return _json({'store': store});
         }
         return _json({'error': 'NOT_FOUND'}, 404);
       });
 
-  http.Response _json(Object j, int code) => http.Response.bytes(
+  http.Response _json(Object j, [int code = 200]) => http.Response.bytes(
       utf8.encode(jsonEncode(j)), code,
       headers: {'content-type': 'application/json'});
 }
@@ -51,35 +72,76 @@ Future<void> _pump(WidgetTester t) async {
 void main() {
   late StoreServer srv;
 
-  setUp(() {
+  void start(StoreServer s) {
+    srv = s;
     Api.token = 'test-token';
     MerchantApi.available = true;
     StoreRepo.i.reset();
-    srv = StoreServer();
-    Api.client = srv.client();
-  });
+    Api.client = s.client();
+  }
 
-  testWidgets('بيانات المتجر بتظهر للتاجر قراءة بس', (t) async {
+  setUp(() => start(StoreServer()));
+
+  testWidgets('البيانات الكاملة بتظهر قراءة بس ومفيش أى تعديل', (t) async {
     await _pump(t);
     expect(find.text('برجر لاب'), findsOneWidget);
     expect(find.text('01001234567'), findsOneWidget);
     expect(find.text('سموحة، الإسكندرية'), findsOneWidget);
-    expect(find.text('التعديل من إدارة سحابة بس. محتاج تغيّر حاجة؟ كلّم الدعم.'),
-        findsOneWidget);
-  });
-
-  testWidgets('مفيش حقول تعديل ولا زرار حفظ ولا أى تعديل بيتبعت', (t) async {
-    await _pump(t);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('حفظ'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(srv.calls.any((c) => c.startsWith('PATCH')), isFalse);
   });
 
-  testWidgets('الحالة بتعرض قيم السيرفر', (t) async {
+  testWidgets('الخانة الفاضية بس بتتفتح للتعبئة', (t) async {
+    start(StoreServer(store: {'phone': null}));
     await _pump(t);
-    expect(find.text('/burger-lab'), findsOneWidget);
-    expect(find.text('أيوة'), findsOneWidget); // مفتوح للعملاء
-    expect(find.text('لأ'), findsOneWidget); // بيستقبل طلبات
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('حفظ'), findsOneWidget);
+    // الاسم والعنوان صفوف قراءة عادى
+    expect(find.text('برجر لاب'), findsOneWidget);
+    expect(find.text('سموحة، الإسكندرية'), findsOneWidget);
+  });
+
+  testWidgets('تعبئة تليفون فاضى بتتبعت لوحدها وتظهر', (t) async {
+    start(StoreServer(store: {'phone': ''}));
+    await _pump(t);
+    await t.enterText(find.byType(TextField), '01112223344');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+
+    final patches = srv.calls.where((c) => c.startsWith('PATCH')).toList();
+    expect(patches, hasLength(1));
+    expect(patches.single.contains('"phone":"01112223344"'), isTrue);
+    expect(patches.single.contains('"name"'), isFalse);
+    expect(patches.single.contains('"address"'), isFalse);
+    expect(find.text('01112223344'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('خانة مليانة مابتتبعتش حتى لو فيه خانة تانية ناقصة', (t) async {
+    start(StoreServer(store: {'address': null}));
+    await _pump(t);
+    await t.enterText(find.byType(TextField), 'العجمى، الإسكندرية');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+
+    final patch = srv.calls.firstWhere((c) => c.startsWith('PATCH'));
+    expect(patch.contains('"address"'), isTrue);
+    expect(patch.contains('"name"'), isFalse);
+    expect(patch.contains('"phone"'), isFalse);
+  });
+
+  testWidgets('زرار واتساب بيظهر لما رقم الدعم متظبط', (t) async {
+    start(StoreServer(supportWhatsapp: '+20 100 000 0000'));
+    await _pump(t);
+    expect(find.text('كلّم الدعم'), findsOneWidget);
+    expect(find.text('التعديل من إدارة سحابة بس.'), findsOneWidget);
+  });
+
+  testWidgets('من غير رقم دعم: نص بس ومفيش زرار', (t) async {
+    await _pump(t);
+    expect(find.text('كلّم الدعم'), findsNothing);
+    expect(find.text('التعديل من إدارة سحابة بس.'), findsOneWidget);
   });
 }

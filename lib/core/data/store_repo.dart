@@ -432,7 +432,9 @@ class StoreRepo extends ChangeNotifier {
     }
   }
 
-  Future<void> saveStore(Map<String, dynamic> patch) async {
+  /// تعبئة خانة فاضية بس (اسم/تليفون/عنوان). أى خانة مليانة السيرفر بيرفض
+  /// تعديلها، فالشاشة مابتبعتش غير الناقص.
+  Future<void> fillStoreFields(Map<String, String> patch) async {
     final j = await MerchantApi.send('PATCH', 'merchant/store', body: patch);
     storeInfo = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
     notifyListeners();
