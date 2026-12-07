@@ -64,6 +64,10 @@ class FakeServer {
         'debt_limit': 500,
         'debt_over_limit': true,
         'grace_days_left': 4,
+        // الدفعات والترحيل (بعد ١١٤): بتظهر جوه كارت الحسابات قراءة بس.
+        'payments_total': 200.0,
+        'carried_total': 50.0,
+        'net_after_payments': 100.5,
         'can_request_ads': true,
         'support_whatsapp': '201000000000',
         'subscription': {

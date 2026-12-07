@@ -304,6 +304,11 @@ class StoreRepo extends ChangeNotifier {
         'debt_limit': acc['debt_limit'],
         'debt_over_limit': acc['debt_over_limit'],
         'grace_days_left': acc['grace_days_left'],
+        // الدفعات والترحيل: بتيجى من نفس الرد بعد ١١٤. لو السيرفر لسه مش
+        // بيرجّعها، بتفضل null والكارت بيخفى البلوك بدل ما يعرض صفر كذّاب.
+        'payments_total': acc['payments_total'],
+        'carried_total': acc['carried_total'],
+        'net_after_payments': acc['net_after_payments'],
       };
     } catch (_) {}
     accountsLoading = false;

@@ -151,6 +151,12 @@ class _SubscriptionView extends StatelessWidget {
       MapEntry('تسويات', sum(['settlement'])),
     ].where((e) => e.value != 0).toList();
 
+    // الدفعات والترحيل: بيظهروا بس لو السيرفر رجّعهم فعلاً. قراءة بس —
+    // تسجيل الدفع شغل لوحة الأدمن، مش شغل التاجر (قرار أحمد ٧ ديسمبر ٢٠٢٦).
+    final hasDue = b['payments_total'] != null ||
+        b['carried_total'] != null ||
+        b['net_after_payments'] != null;
+
     // المديونية وفترة السماح: أرقام السيرفر زي ما هي، مفيش أي حساب هنا.
     final overLimit = b['debt_over_limit'] == true;
     final debt = n(b['debt']);
@@ -247,6 +253,34 @@ class _SubscriptionView extends StatelessWidget {
                         color: r.value < 0 ? kBrand : kDanger)),
               ]),
             ),
+          if (hasDue) ...[
+            const Divider(height: 20),
+            const Text('الدفعات والترحيل',
+                style: TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800, color: kInk)),
+            const SizedBox(height: 6),
+            if (b['payments_total'] != null)
+              _kv('دفعات اتسجلت', money(n(b['payments_total']))),
+            if (b['carried_total'] != null)
+              _kv('مرحّل لشهر جاي', money(n(b['carried_total']))),
+            if (b['net_after_payments'] != null) ...[
+              const SizedBox(height: 4),
+              Row(children: [
+                const Expanded(
+                    child: Text('الصافي بعد الدفعات',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: kInk))),
+                Text(
+                    '${dir(n(b['net_after_payments']))}: ${money(n(b['net_after_payments']).abs())}',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: dirColor(n(b['net_after_payments'])))),
+              ]),
+            ],
+          ],
           const Divider(height: 20),
           Text('طلبات اتسلمت الشهر ده: ${b['delivered_orders'] ?? 0}',
               style: const TextStyle(fontSize: 12.5, color: kMuted)),
