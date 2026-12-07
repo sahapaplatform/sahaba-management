@@ -1,3 +1,4 @@
+import '../../../core/config/config.dart';
 import '../../../core/data/feature_repo.dart';
 import '../../../core/network/merchant_api.dart';
 
@@ -33,7 +34,7 @@ class AccountRepo extends FeatureRepo {
       notifyListeners();
     }
     try {
-      account = await MerchantApi.get('merchant/account');
+      account = await MerchantApi.get('merchant/account', timeout: Config.bootTimeout);
     } catch (_) {
       // مش حاجز: الشاشة بتشتغل من غير الشريط.
     } finally {

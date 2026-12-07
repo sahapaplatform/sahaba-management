@@ -1,3 +1,4 @@
+import '../../../core/config/config.dart';
 import '../../../core/data/feature_repo.dart';
 import '../../../core/network/merchant_api.dart';
 import '../../account/domain/account_repo.dart';
@@ -31,7 +32,7 @@ class StoreSettingsRepo extends FeatureRepo {
       notifyListeners();
     }
     try {
-      final j = await MerchantApi.get('merchant/store');
+      final j = await MerchantApi.get('merchant/store', timeout: Config.bootTimeout);
       info = Map<String, dynamic>.from((j['store'] as Map?) ?? {});
       error = false;
     } catch (e) {
