@@ -99,7 +99,7 @@ class _SubscriptionView extends StatelessWidget {
                           _kv('الأيام المتبقية', st.daysLabel, strong: true, color: c),
                           if (s['monthly_order_cap'] != null)
                             _kv('استهلاك سقف الطلبات',
-                                '${s['orders_used'] ?? 0} / ${s['monthly_order_cap']}'),
+                                '${s['orders_used'] ?? 'مش متاح'} / ${s['monthly_order_cap']}'),
                           if (s['cap_reached'] == true)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
@@ -339,7 +339,7 @@ class _SubscriptionView extends StatelessWidget {
                   : 'طلبات اتسلمت الشهر ده: ${intNum(num.tryParse('${b['delivered_orders']}'))}',
               style: const TextStyle(fontSize: 12.5, color: kMuted)),
           if (s?['monthly_order_cap'] != null)
-            Text('استهلاك السقف: ${s?['orders_used'] ?? 0} / ${s?['monthly_order_cap']}',
+            Text('استهلاك السقف: ${s?['orders_used'] ?? 'مش متاح'} / ${s?['monthly_order_cap']}',
                 style: const TextStyle(fontSize: 12.5, color: kMuted)),
         ],
       ),

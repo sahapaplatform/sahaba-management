@@ -44,13 +44,13 @@ Map<String, dynamic> get _report => {
       'by_hour': <Map<String, dynamic>>[],
     };
 
-void _start({List<Map<String, dynamic>> orders = const []}) {
+void _start({List<Map<String, dynamic>> orders = const [], Map<String, dynamic>? report}) {
   Api.token = 'test-token';
   MerchantApi.available = true;
   StoreRepo.i.reset();
   Api.client = MockClient((req) async {
     final p = req.url.path;
-    if (p.endsWith('/reports')) return _json(_report);
+    if (p.endsWith('/reports')) return _json(report ?? _report);
     if (p.endsWith('/orders')) return _json({'orders': orders});
     if (p.endsWith('/account')) {
       return _json({
@@ -105,6 +105,22 @@ void main() {
 
     expect(find.textContaining('النهاردة'), findsWidgets);
     expect(find.textContaining('من 62 طلب مكتمل · النهاردة'), findsOneWidget);
+  });
+
+  testWidgets('التقارير: رد ناقص بيقول «مش متاح» مش 0', (t) async {
+    // سيرفر رجّع الفترة بس من غير أرقام: مفيش مبيعات ولا متوسط ولا عدد.
+    _start(report: {
+      'from': '2026-12-01T00:00:00.000Z',
+      'to': '2026-12-08T00:00:00.000Z',
+      'range': 'week',
+      'top_items': <Map<String, dynamic>>[],
+      'by_day': <Map<String, dynamic>>[],
+      'by_hour': <Map<String, dynamic>>[],
+    });
+    await _pump(t, const ReportsPage());
+
+    expect(find.text('مش متاح'), findsWidgets);
+    expect(find.textContaining('0 ج.م'), findsNothing);
   });
 
   testWidgets('النظرة العامة: كارت المتوسط بيقول فترته ومقامه', (t) async {
