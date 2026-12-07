@@ -1,7 +1,7 @@
 {
   "hosting": [
     {
-      "site": "sahaba-dashboard",
+      "site": "sahaba-management-app",
       "public": "dist",
       "ignore": [
         "firebase.json",
