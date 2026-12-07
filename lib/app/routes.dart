@@ -4,6 +4,7 @@ import '../features/ads/presentation/ads_page.dart';
 import '../features/availability/presentation/availability_page.dart';
 import '../features/blocked/presentation/blocked_page.dart';
 import '../features/hours/presentation/hours_page.dart';
+import '../features/menu/presentation/addons_page.dart';
 import '../features/menu/presentation/menu_page.dart';
 import '../features/orders/presentation/orders_page.dart';
 import '../features/overview/presentation/overview_page.dart';
@@ -28,6 +29,7 @@ final List<AppRoute> appRoutes = [
   AppRoute('overview', 'نظرة عامة', 'الرئيسية', Icons.dashboard_outlined, () => const OverviewPage()),
   AppRoute('orders', 'الطلبات', 'المتجر', Icons.receipt_long_outlined, () => const OrdersPage()),
   AppRoute('menu', 'المنيو', 'المتجر', Icons.menu_book_outlined, () => const MenuPage()),
+  AppRoute('addons', 'الإضافات', 'المتجر', Icons.tune, () => const AddonsPage()),
   AppRoute('availability', 'الإيقاف والإخفاء', 'المتجر', Icons.toggle_on_outlined, () => const AvailabilityPage()),
   AppRoute('hours', 'المواعيد', 'المتجر', Icons.schedule_outlined, () => const HoursPage()),
   AppRoute('blocked', 'المحظورين', 'التشغيل', Icons.block_outlined, () => const BlockedPage()),
