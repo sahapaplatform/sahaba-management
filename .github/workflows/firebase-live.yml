@@ -49,7 +49,7 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
       - name: Deploy
         env:
-          PROJECT: menue-df707
+          PROJECT: sahaba-cloud
           CHANNEL: ${{ inputs.channel || 'live' }}
         run: |
           if [ "$CHANNEL" = "live" ]; then
