@@ -11,3 +11,13 @@ String loginErrorText(ApiError e) => switch (e.code) {
 
 /// أي فشل مش من السيرفر (شبكة/مهلة/استثناء).
 const networkErrorText = 'مفيش اتصال بالنت، جرّب تاني';
+
+/// خطأ حفظ في الفورمات (إضافات/أقسام/أصناف/خصومات): نفس الرسائل اللي كانت
+/// جوّه الشاشات.
+String saveErrorText(Object e) {
+  if (e is ApiError) {
+    if (e.status == 401) return 'الجلسة انتهت، سجّل دخول تانى';
+    if (e.status >= 500) return 'السيرفر مشغول، جرّب بعد شوية';
+  }
+  return 'مقدرناش نحفظ، جرّب تانى';
+}

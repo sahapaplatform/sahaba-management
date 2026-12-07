@@ -1,60 +1,34 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/constants/app_strings.dart';
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/hours_repo.dart';
+import '../state/hours_cubit.dart';
+import '../state/hours_state.dart';
 
 /// المواعيد: لكل يوم مفتوح/مقفول + وقت الفتح والقفل. الحفظ مرة واحدة لكل الأسبوع.
-class HoursPage extends StatefulWidget {
+class HoursPage extends StatelessWidget {
   const HoursPage({super.key});
+
   @override
-  State<HoursPage> createState() => _HoursPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => HoursCubit(HoursRepo())..start(),
+      child: const _HoursView(),
+    );
+  }
 }
 
-class _HoursPageState extends State<HoursPage> {
-  final repo = StoreRepo.i;
-  late List<Map<String, dynamic>> _draft;
-  bool _dirty = false;
-  bool _saving = false;
+class _HoursView extends StatelessWidget {
+  const _HoursView();
 
-  @override
-  void initState() {
-    super.initState();
-    _draft = _emptyWeek();
-    repo.loadHours().then((_) {
-      if (mounted) setState(() => _draft = _fromRepo());
-    });
-  }
-
-  List<Map<String, dynamic>> _emptyWeek() => [
-        for (var d = 0; d < 7; d++)
-          {'day_of_week': d, 'is_closed': false, 'opens_at': '10:00', 'closes_at': '23:00'},
-      ];
-
-  List<Map<String, dynamic>> _fromRepo() {
-    final byDay = {for (final h in repo.hours) h['day_of_week']: h};
-    return [
-      for (var d = 0; d < 7; d++)
-        {
-          'day_of_week': d,
-          'is_closed': byDay[d]?['is_closed'] == true,
-          'opens_at': _hhmm(byDay[d]?['opens_at']) ?? '10:00',
-          'closes_at': _hhmm(byDay[d]?['closes_at']) ?? '23:00',
-        },
-    ];
-  }
-
-  static String? _hhmm(dynamic v) {
-    final s = '${v ?? ''}';
-    if (s.length < 5) return null;
-    return s.substring(0, 5);
-  }
-
-  Future<void> _pick(int i, bool open) async {
-    final cur = '${_draft[i][open ? 'opens_at' : 'closes_at']}';
+  Future<void> _pick(BuildContext context, int i, bool open) async {
+    final cubit = context.read<HoursCubit>();
+    final cur = '${cubit.state.draft[i][open ? 'opens_at' : 'closes_at']}';
     final parts = cur.split(':');
     final t = await showTimePicker(
       context: context,
@@ -64,33 +38,24 @@ class _HoursPageState extends State<HoursPage> {
       ),
     );
     if (t == null) return;
-    setState(() {
-      _draft[i][open ? 'opens_at' : 'closes_at'] =
-          '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-      _dirty = true;
-    });
+    cubit.setTime(i,
+        open: open,
+        hhmm:
+            '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}');
   }
 
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await repo.saveHours(_draft);
-      if (mounted) {
-        setState(() => _dirty = false);
-        toast(context, 'المواعيد اتحفظت');
-      }
-    } catch (_) {
-      if (mounted) toast(context, 'مقدرناش نحفظ المواعيد، جرّب تاني', error: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+  Future<void> _save(BuildContext context) async {
+    final cubit = context.read<HoursCubit>();
+    final ok = await cubit.save();
+    if (!context.mounted) return;
+    toast(context, ok ? 'المواعيد اتحفظت' : 'مقدرناش نحفظ المواعيد، جرّب تاني', error: !ok);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
+    final cubit = context.read<HoursCubit>();
+    return BlocBuilder<HoursCubit, HoursState>(
+      builder: (context, state) {
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
@@ -98,27 +63,27 @@ class _HoursPageState extends State<HoursPage> {
               title: 'المواعيد',
               sub: 'ساعات العمل اللى العميل بيشوفها',
               actions: [
-                if (_dirty)
+                if (state.dirty)
                   FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
+                    onPressed: state.saving ? null : () => _save(context),
+                    child: state.saving
                         ? const SizedBox(
                             width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('حفظ التغييرات'),
                   ),
               ],
             ),
-            if (repo.hoursLoading && repo.hours.isEmpty)
+            if (state.loading && state.loadedCount == 0)
               const Loader()
-            else if (repo.hoursError && repo.hours.isEmpty)
-              ErrorBox(onRetry: repo.loadHours)
+            else if (state.error && state.loadedCount == 0)
+              ErrorBox(onRetry: cubit.refresh)
             else
               SectionCard(
                 title: 'الأسبوع',
                 icon: Icons.schedule_outlined,
                 child: Column(
                   children: [
-                    for (var i = 0; i < 7; i++) _dayRow(i),
+                    for (var i = 0; i < 7; i++) _dayRow(context, state, i),
                   ],
                 ),
               ),
@@ -136,8 +101,9 @@ class _HoursPageState extends State<HoursPage> {
     );
   }
 
-  Widget _dayRow(int i) {
-    final d = _draft[i];
+  Widget _dayRow(BuildContext context, HoursState state, int i) {
+    final cubit = context.read<HoursCubit>();
+    final d = state.draft[i];
     final closed = d['is_closed'] == true;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -150,10 +116,7 @@ class _HoursPageState extends State<HoursPage> {
           ),
           Switch(
             value: !closed,
-            onChanged: (v) => setState(() {
-              d['is_closed'] = !v;
-              _dirty = true;
-            }),
+            onChanged: (v) => cubit.setClosed(i, !v),
           ),
           const SizedBox(width: 4),
           if (closed)
@@ -163,11 +126,11 @@ class _HoursPageState extends State<HoursPage> {
             )
           else ...[
             Expanded(
-              child: _timeButton('من', '${d['opens_at']}', () => _pick(i, true)),
+              child: _timeButton('من', '${d['opens_at']}', () => _pick(context, i, true)),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _timeButton('لـ', '${d['closes_at']}', () => _pick(i, false)),
+              child: _timeButton('لـ', '${d['closes_at']}', () => _pick(context, i, false)),
             ),
           ],
         ],
@@ -182,7 +145,7 @@ class _HoursPageState extends State<HoursPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8FAF9),
+          color: kSurfaceSoft,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: kLine),
         ),

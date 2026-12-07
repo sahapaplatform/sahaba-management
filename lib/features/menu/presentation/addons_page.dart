@@ -1,38 +1,36 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
-import '../../../core/network/api.dart';
+import '../../../core/constants/api_errors.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/addons_repo.dart';
+import '../state/addons_cubit.dart';
+import '../state/addons_state.dart';
 
 /// الإضافات: التاجر بيعمل مجموعات (الحجم، الصوص، الإضافات) وبيحط جواها
 /// خيارات بأسعارها، وبعد كده بيربطها بالأصناف من شاشة المنيو.
-class AddonsPage extends StatefulWidget {
+class AddonsPage extends StatelessWidget {
   const AddonsPage({super.key});
+
   @override
-  State<AddonsPage> createState() => _AddonsPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => AddonsCubit(AddonsRepo())..start(),
+      child: const _AddonsView(),
+    );
+  }
 }
 
-class _AddonsPageState extends State<AddonsPage> {
-  final repo = StoreRepo.i;
+class _AddonsView extends StatelessWidget {
+  const _AddonsView();
 
-  @override
-  void initState() {
-    super.initState();
-    repo.loadAddons();
-  }
+  String _err(Object e) => saveErrorText(e);
 
-  String _err(Object e) {
-    if (e is ApiError) {
-      if (e.status == 401) return 'الجلسة انتهت، سجّل دخول تانى';
-      if (e.status >= 500) return 'السيرفر مشغول، جرّب بعد شوية';
-    }
-    return 'مقدرناش نحفظ، جرّب تانى';
-  }
-
-  Future<void> _groupSheet([Map<String, dynamic>? g]) async {
+  Future<void> _groupSheet(BuildContext context, AddonsCubit cubit,
+      [Map<String, dynamic>? g]) async {
     final name = TextEditingController(text: '${g?['name'] ?? ''}');
     String? err;
     StateSetter? refresh;
@@ -67,9 +65,9 @@ class _AddonsPageState extends State<AddonsPage> {
         }
         try {
           if (g == null) {
-            await repo.createGroup(name.text.trim());
+            await cubit.createGroup(name.text.trim());
           } else {
-            await repo.updateGroup('${g['id']}', {'name': name.text.trim()});
+            await cubit.updateGroup('${g['id']}', {'name': name.text.trim()});
           }
           if (context.mounted) toast(context, g == null ? 'اتضافت المجموعة' : 'اتعدلت المجموعة');
           return true;
@@ -82,7 +80,8 @@ class _AddonsPageState extends State<AddonsPage> {
     );
   }
 
-  Future<void> _optionSheet(Map<String, dynamic> g, [Map<String, dynamic>? o]) async {
+  Future<void> _optionSheet(BuildContext context, AddonsCubit cubit,
+      Map<String, dynamic> g, [Map<String, dynamic>? o]) async {
     final name = TextEditingController(text: '${o?['name'] ?? ''}');
     final price = TextEditingController(
         text: o == null ? '0' : '${num.tryParse('${o['price'] ?? 0}') ?? 0}');
@@ -128,9 +127,9 @@ class _AddonsPageState extends State<AddonsPage> {
         }
         try {
           if (o == null) {
-            await repo.createOption('${g['id']}', name.text.trim(), p);
+            await cubit.createOption('${g['id']}', name.text.trim(), p);
           } else {
-            await repo.updateOption('${o['id']}', {'name': name.text.trim(), 'price': p});
+            await cubit.updateOption('${o['id']}', {'name': name.text.trim(), 'price': p});
           }
           if (context.mounted) toast(context, o == null ? 'اتضاف الخيار' : 'اتعدل الخيار');
           return true;
@@ -143,7 +142,7 @@ class _AddonsPageState extends State<AddonsPage> {
     );
   }
 
-  Future<void> _deleteGroup(Map<String, dynamic> g) async {
+  Future<void> _deleteGroup(BuildContext context, AddonsCubit cubit, Map<String, dynamic> g) async {
     final n = ((g['options'] as List?) ?? const []).length;
     final ok = await confirm(
       context,
@@ -154,32 +153,32 @@ class _AddonsPageState extends State<AddonsPage> {
       ok: 'حذف المجموعة',
       danger: true,
     );
-    if (!ok || !mounted) return;
+    if (!ok || !context.mounted) return;
     try {
-      await repo.deleteGroup('${g['id']}');
-      if (mounted) toast(context, 'اتحذفت المجموعة');
+      await cubit.deleteGroup('${g['id']}');
+      if (context.mounted) toast(context, 'اتحذفت المجموعة');
     } catch (e) {
-      if (mounted) toast(context, _err(e), error: true);
+      if (context.mounted) toast(context, _err(e), error: true);
     }
   }
 
-  Future<void> _deleteOption(Map<String, dynamic> o) async {
+  Future<void> _deleteOption(BuildContext context, AddonsCubit cubit, Map<String, dynamic> o) async {
     final ok = await confirm(context, 'حذف خيار «${o['name']}»؟', ok: 'حذف', danger: true);
-    if (!ok || !mounted) return;
+    if (!ok || !context.mounted) return;
     try {
-      await repo.deleteOption('${o['id']}');
-      if (mounted) toast(context, 'اتحذف الخيار');
+      await cubit.deleteOption('${o['id']}');
+      if (context.mounted) toast(context, 'اتحذف الخيار');
     } catch (e) {
-      if (mounted) toast(context, _err(e), error: true);
+      if (context.mounted) toast(context, _err(e), error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final groups = repo.addons;
+    final cubit = context.read<AddonsCubit>();
+    return BlocBuilder<AddonsCubit, AddonsState>(
+      builder: (context, state) {
+        final groups = state.groups;
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
@@ -190,16 +189,16 @@ class _AddonsPageState extends State<AddonsPage> {
                   : '${groups.length} مجموعة • بتتربط بالأصناف من شاشة المنيو',
               actions: [
                 FilledButton.icon(
-                  onPressed: () => _groupSheet(),
+                  onPressed: () => _groupSheet(context, cubit),
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('مجموعة جديدة'),
                 ),
               ],
             ),
-            if (repo.addonsLoading && groups.isEmpty)
+            if (state.loading && groups.isEmpty)
               const Loader()
-            else if (repo.addonsError && groups.isEmpty)
-              ErrorBox(onRetry: repo.loadAddons)
+            else if (state.error && groups.isEmpty)
+              ErrorBox(onRetry: cubit.refresh)
             else if (groups.isEmpty)
               const EmptyState(
                 icon: Icons.tune,
@@ -212,21 +211,21 @@ class _AddonsPageState extends State<AddonsPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _GroupCard(
                     g: g,
-                    onEdit: () => _groupSheet(g),
-                    onDelete: () => _deleteGroup(g),
-                    onAddOption: () => _optionSheet(g),
-                    onEditOption: (o) => _optionSheet(g, o),
-                    onDeleteOption: _deleteOption,
+                    onEdit: () => _groupSheet(context, cubit, g),
+                    onDelete: () => _deleteGroup(context, cubit, g),
+                    onAddOption: () => _optionSheet(context, cubit, g),
+                    onEditOption: (o) => _optionSheet(context, cubit, g, o),
+                    onDeleteOption: (o) => _deleteOption(context, cubit, o),
                     onToggleGroup: (v) async {
                       try {
-                        await repo.updateGroup('${g['id']}', {'is_active': v});
+                        await cubit.updateGroup('${g['id']}', {'is_active': v});
                       } catch (e) {
                         if (context.mounted) toast(context, _err(e), error: true);
                       }
                     },
                     onToggleOption: (o, v) async {
                       try {
-                        await repo.updateOption('${o['id']}', {'is_active': v});
+                        await cubit.updateOption('${o['id']}', {'is_active': v});
                       } catch (e) {
                         if (context.mounted) toast(context, _err(e), error: true);
                       }

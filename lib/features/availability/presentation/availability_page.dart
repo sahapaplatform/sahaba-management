@@ -1,72 +1,63 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/feedback.dart';
+import '../domain/availability_repo.dart';
+import '../state/availability_cubit.dart';
+import '../state/availability_state.dart';
 
 /// الإيقاف والإخفاء: سويتش لكل صنف، ولكل مجموعة إضافات، ولكل خيار جواها.
 /// التغيير بيظهر للعميل على طول لأن دالة المنيو العامة بتفلتر الموقوف.
-class AvailabilityPage extends StatefulWidget {
+class AvailabilityPage extends StatelessWidget {
   const AvailabilityPage({super.key});
+
   @override
-  State<AvailabilityPage> createState() => _AvailabilityPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => AvailabilityCubit(AvailabilityRepo())..start(),
+      child: const _AvailabilityView(),
+    );
+  }
 }
 
-class _AvailabilityPageState extends State<AvailabilityPage> {
-  final repo = StoreRepo.i;
+class _AvailabilityView extends StatelessWidget {
+  const _AvailabilityView();
 
-  @override
-  void initState() {
-    super.initState();
-    repo.loadItems();
-  }
-
-  Map<String, List<Map<String, dynamic>>> get _byCategory {
-    final m = <String, List<Map<String, dynamic>>>{};
-    for (final it in repo.items) {
-      final c = '${it['category'] ?? 'بدون قسم'}';
-      m.putIfAbsent(c, () => []).add(it);
-    }
-    return m;
-  }
-
-  Future<void> _guard(Future<void> Function() fn) async {
-    try {
-      await fn();
-    } catch (_) {
-      if (mounted) toast(context, 'مقدرناش نحفظ التغيير، جرّب تاني', error: true);
+  Future<void> _guard(BuildContext context, Future<bool> Function() fn) async {
+    final ok = await fn();
+    if (!ok && context.mounted) {
+      toast(context, 'مقدرناش نحفظ التغيير، جرّب تاني', error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final cats = _byCategory;
-        final total = repo.items.length;
-        final stopped = repo.items.where((i) => i['is_available'] != true).length;
+    final cubit = context.read<AvailabilityCubit>();
+    return BlocBuilder<AvailabilityCubit, AvailabilityState>(
+      builder: (context, state) {
+        final cats = state.byCategory;
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
             PageHeader(
               title: 'الإيقاف والإخفاء',
-              sub: total == 0 ? '' : 'موقوف $stopped من ${itemsCount(total)}',
+              sub: state.total == 0 ? '' : 'موقوف ${state.stopped} من ${itemsCount(state.total)}',
               actions: [
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadItems(),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
               ],
             ),
-            if (repo.itemsLoading && repo.items.isEmpty)
+            if (state.loading && state.items.isEmpty)
               const Loader()
-            else if (repo.itemsError && repo.items.isEmpty)
-              ErrorBox(onRetry: repo.loadItems)
-            else if (repo.items.isEmpty)
+            else if (state.error && state.items.isEmpty)
+              ErrorBox(onRetry: cubit.refresh)
+            else if (state.items.isEmpty)
               const EmptyState(icon: Icons.menu_book_outlined, text: 'مفيش أصناف لسه')
             else
               for (final c in cats.entries)
@@ -82,7 +73,10 @@ class _AvailabilityPageState extends State<AvailabilityPage> {
                     child: Column(
                       children: [
                         for (final it in c.value)
-                          _ItemRow(it: it, onToggle: (v) => _guard(() => repo.setItemAvailable(it, v))),
+                          _ItemRow(
+                            it: it,
+                            onToggle: (v) => _guard(context, () => cubit.setAvailable(it, v)),
+                          ),
                       ],
                     ),
                   ),
@@ -133,82 +127,67 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
-class _GroupRow extends StatefulWidget {
+class _GroupRow extends StatelessWidget {
   final Map<String, dynamic> g;
   const _GroupRow({required this.g});
-  @override
-  State<_GroupRow> createState() => _GroupRowState();
-}
 
-class _GroupRowState extends State<_GroupRow> {
-  final repo = StoreRepo.i;
+  Future<void> _save(BuildContext context, Future<bool> Function() fn) async {
+    final ok = await fn();
+    if (!ok && context.mounted) {
+      toast(context, 'مقدرناش نحفظ، جرّب تاني', error: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final g = widget.g;
+    final cubit = context.read<AvailabilityCubit>();
+    final g = this.g;
     final opts = ((g['options'] as List?) ?? const [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
     final allOn = opts.isNotEmpty && opts.every((o) => o['is_active'] == true);
 
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) => Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAF9),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: kLine),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Expanded(
-                child: Text('${g['name']}',
-                    style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
-              ),
-              Text(allOn ? 'الكل شغال' : 'فيه خيارات مقفولة',
-                  style: const TextStyle(fontSize: 11, color: kMuted)),
-              Switch(
-                value: allOn,
-                onChanged: (v) async {
-                  try {
-                    await repo.setGroupActive(g, v);
-                  } catch (_) {
-                    if (context.mounted) toast(context, 'مقدرناش نحفظ، جرّب تاني', error: true);
-                  }
-                },
-              ),
-            ]),
-            for (final o in opts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 1),
-                child: Row(children: [
-                  Expanded(
-                    child: Text('${o['name']}',
-                        style: TextStyle(
-                            fontSize: 12.5,
-                            color: o['is_active'] == true ? kInk : kMuted)),
-                  ),
-                  Switch(
-                    value: o['is_active'] == true,
-                    onChanged: (v) async {
-                      try {
-                        await repo.setOptionActive(o, v);
-                      } catch (_) {
-                        if (context.mounted) {
-                          toast(context, 'مقدرناش نحفظ، جرّب تاني', error: true);
-                        }
-                      }
-                    },
-                  ),
-                ]),
-              ),
-          ],
-        ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+      decoration: BoxDecoration(
+        color: kSurfaceSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text('${g['name']}',
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
+            ),
+            Text(allOn ? 'الكل شغال' : 'فيه خيارات مقفولة',
+                style: const TextStyle(fontSize: 11, color: kMuted)),
+            Switch(
+              value: allOn,
+              onChanged: (v) => _save(context, () => cubit.setGroupActive(g, v)),
+            ),
+          ]),
+          for (final o in opts)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: Row(children: [
+                Expanded(
+                  child: Text('${o['name']}',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: o['is_active'] == true ? kInk : kMuted)),
+                ),
+                Switch(
+                  value: o['is_active'] == true,
+                  onChanged: (v) => _save(context, () => cubit.setOptionActive(o, v)),
+                ),
+              ]),
+            ),
+        ],
       ),
     );
   }
