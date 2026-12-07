@@ -9,6 +9,11 @@ class SubscriptionCubit extends Cubit<SubscriptionUiState> {
       : super(SubscriptionUiState(
           subscription: _repo.subscription,
           billing: _repo.billing,
+          payments: _repo.payments,
+          paymentsLoading: _repo.paymentsLoading,
+          paymentsError: _repo.paymentsError,
+          paymentsHidden: _repo.paymentsHidden,
+          paymentsHasMore: _repo.paymentsHasMore,
         )) {
     _repo.addListener(_sync);
   }
@@ -22,11 +27,20 @@ class SubscriptionCubit extends Cubit<SubscriptionUiState> {
 
   void refresh() => _repo.load();
 
+  /// «حمّل أكتر»: مفيش has_more من السيرفر — بنرفع الـoffset لحد ما الصفحة
+  /// تيجي أقل من الـlimit (الريبو بيقرر من طول الصفحة).
+  void loadMorePayments() => _repo.loadMorePayments();
+
   void _sync() {
     if (isClosed) return;
     emit(SubscriptionUiState(
       subscription: _repo.subscription,
       billing: _repo.billing,
+      payments: _repo.payments,
+      paymentsLoading: _repo.paymentsLoading,
+      paymentsError: _repo.paymentsError,
+      paymentsHidden: _repo.paymentsHidden,
+      paymentsHasMore: _repo.paymentsHasMore,
       loading: _repo.loading,
       error: _repo.error,
     ));

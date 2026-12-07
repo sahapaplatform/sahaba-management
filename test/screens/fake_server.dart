@@ -29,6 +29,7 @@ class FakeServer {
       if (p.endsWith('/blocked-phones')) return _ok({'items': blocked});
       if (p.endsWith('/discounts')) return _ok({'discounts': discounts});
       if (p.endsWith('/account')) return _ok(account);
+      if (p.endsWith('/payments')) return _ok(payments);
       if (p.endsWith('/reports')) return _ok(report);
       if (p.endsWith('/store')) return _ok({'store': store});
       if (p.endsWith('/ads')) return _ok(ads);
@@ -83,6 +84,33 @@ class FakeServer {
           'commission': 120.0,
           'payment_fee': 15.0,
         },
+      };
+
+  /// نداء `app/payments`: المبلغ نص عشري زي ما السيرفر بيبعته بالحرف.
+  Map<String, dynamic> get payments => {
+        'payments': [
+          {
+            'id': 'p1',
+            'direction': 'merchant_to_sahaba',
+            'amount': '250.50',
+            'method': 'vodafone_cash',
+            'reference': 'SAMPLE-2',
+            'paid_at': '2026-12-05T09:30:00.000Z',
+            'note': null,
+          },
+          {
+            'id': 'p2',
+            'direction': 'sahaba_to_merchant',
+            'amount': '90.00',
+            'method': 'bank_transfer',
+            'reference': 'TRF-771',
+            'paid_at': '2026-11-20T13:00:00.000Z',
+            'note': null,
+          },
+        ],
+        'totals': {'to_sahaba': 250.5, 'to_merchant': 90, 'net': 160.5},
+        'limit': 50,
+        'offset': 0,
       };
 
   /// تواريخ الطلبات بتتحسب من دلوقتي بفرق ثابت، عشان نص «قبل ٣ ساعات»

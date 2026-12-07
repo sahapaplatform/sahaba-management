@@ -112,7 +112,7 @@ class _SubscriptionView extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 12),
-              if (b != null) _billingCard(b, s),
+              if (b != null) _billingCard(context, state, b, s),
             ],
           ],
         );
@@ -132,7 +132,8 @@ class _SubscriptionView extends StatelessWidget {
         ]),
       );
 
-  Widget _billingCard(Map<String, dynamic> b, Map<String, dynamic>? s) {
+  Widget _billingCard(BuildContext context, SubscriptionUiState state,
+      Map<String, dynamic> b, Map<String, dynamic>? s) {
     num n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
     final balance = n(b['balance']);
     final monthTotal = n(b['month_total']);
@@ -268,17 +269,51 @@ class _SubscriptionView extends StatelessWidget {
               Row(children: [
                 const Expanded(
                     child: Text('الصافي بعد الدفعات',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: kInk))),
                 Text(
                     '${dir(n(b['net_after_payments']))}: ${money(n(b['net_after_payments']).abs())}',
+                    maxLines: 1,
+                    softWrap: false,
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: dirColor(n(b['net_after_payments'])))),
               ]),
+            ],
+          ],
+          // الدفعات المسجّلة: قراءة بس، من `app/payments`. مفيش أي زرار دفع
+          // هنا — تسجيل الدفع شغل لوحة الأدمن.
+          if (!state.paymentsHidden &&
+              (state.payments.isNotEmpty || state.paymentsError)) ...[
+            const Divider(height: 20),
+            const Text('الدفعات المسجّلة',
+                style: TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.w800, color: kInk)),
+            const SizedBox(height: 6),
+            if (state.paymentsError)
+              const Text('مقدرناش نجيب الدفعات',
+                  style: TextStyle(fontSize: 12.5, color: kMuted))
+            else ...[
+              for (final p in state.payments) _paymentRow(p),
+              if (state.paymentsHasMore)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: state.paymentsLoading
+                        ? null
+                        : () =>
+                            context.read<SubscriptionCubit>().loadMorePayments(),
+                    child: Text(
+                        state.paymentsLoading ? 'بيحمّل…' : 'حمّل أكتر',
+                        style: const TextStyle(fontSize: 12.5)),
+                  ),
+                ),
             ],
           ],
           const Divider(height: 20),
@@ -289,6 +324,43 @@ class _SubscriptionView extends StatelessWidget {
                 style: const TextStyle(fontSize: 12.5, color: kMuted)),
         ],
       ),
+    );
+  }
+
+  /// صف دفعة: التاريخ · الاتجاه بالعربي · الطريقة · المرجع، والمبلغ.
+  /// المبلغ بييجي من السيرفر كنص عشري ("250.50") فبيتحوّل هنا صراحةً.
+  Widget _paymentRow(Map<String, dynamic> p) {
+    final amount = num.tryParse('${p['amount'] ?? ''}') ?? 0;
+    final dirLabel = '${p['direction']}' == 'sahaba_to_merchant'
+        ? 'دفع للتاجر'
+        : 'دفع لسحابة';
+    final method = switch ('${p['method']}') {
+      'bank_transfer' => 'تحويل بنكي',
+      'vodafone_cash' => 'فودافون كاش',
+      'cash_office' => 'كاش من المكتب',
+      'other' => 'وسيلة تانية',
+      _ => '',
+    };
+    final ref = '${p['reference'] ?? ''}'.trim();
+    final line = [
+      dateOf('${p['paid_at']}'),
+      dirLabel,
+      if (method.isNotEmpty) method,
+      if (ref.isNotEmpty) ref,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(children: [
+        Expanded(
+          child: Text(line,
+              style: const TextStyle(fontSize: 12.5, color: kMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ),
+        Text(money(amount),
+            style: const TextStyle(
+                fontSize: 12.5, fontWeight: FontWeight.w600, color: kInk)),
+      ]),
     );
   }
 }
