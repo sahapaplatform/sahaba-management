@@ -104,10 +104,9 @@ Future<void> _pump(
 class _ClockLineComparator extends LocalFileComparator {
   _ClockLineComparator(super.testFile);
 
-  /// فرق مسموح صغير جدًا: بعض النصوص فيها تاريخ/وقت بيتنسّق بالتوقيت المحلي،
-  /// فسيرفر CI (UTC) بيطلع فرق حرف واحد عن جهاز التطوير (EET) — 57 بكسل من
-  /// ٣٢٩ ألف. أى تغيير حقيقي في الشكل بيعدّي ده بمراحل.
-  static const _maxStrayPixels = 400;
+  /// فرق مسموح صغير جدًا (50 بكسل) لضجيج الرسم بين الأجهزة. التوقيت في CI
+  /// مثبّت على Africa/Cairo، فالفرق اللي كان 57 بكسل بسبب UTC اتشال من أصله.
+  static const _maxStrayPixels = 50;
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {

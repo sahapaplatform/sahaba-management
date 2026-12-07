@@ -7,6 +7,10 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # التوقيت ثابت عشان نصوص التاريخ/الوقت في الجولدِنز تترسم زي جهاز التطوير
+    # بالظبط (CI الافتراضي UTC، والتطبيق بيحسب بالتوقيت المحلي).
+    env:
+      TZ: Africa/Cairo
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

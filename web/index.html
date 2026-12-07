@@ -9,6 +9,10 @@
   <meta name="theme-color" content="#0F6944">
   <title>سحابة | لوحة التاجر</title>
   <link rel="icon" type="image/png" href="icons/favicon.png">
+  <!-- بنبدأ تحميل المحرّك والـwasm من أول لحظة بدل ما نستنى الـbootstrap
+       يقرر — نفس الملفات من نفس الدومين، بس بتبدأ أسرع. -->
+  <link rel="preload" as="script" href="flutter_bootstrap.js">
+  <link rel="preload" as="fetch" href="canvaskit/canvaskit.wasm" crossorigin="anonymous">
   <style>
     html, body { height: 100%; margin: 0; background: #F4F7F5; }
     #splash {

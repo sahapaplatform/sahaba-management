@@ -96,10 +96,13 @@ class _ReportsView extends StatelessWidget {
                       width: w,
                       child: StatCard(
                         label: 'عدد الطلبات',
-                        value: intNum(num.tryParse('${r['orders'] ?? 0}')),
+                        // السيرفر بيرجّع orders = الطلبات غير الملغية بس، وcancelled لوحدها في نفس الفترة.
+                        // فالرقم في الكارت لازم يبقى مجموعهم، وإلا الـsub بيبان أكبر من القيمة نفسها.
+                        value: intNum((num.tryParse('${r['orders'] ?? 0}') ?? 0) +
+                            (num.tryParse('${r['cancelled'] ?? 0}') ?? 0)),
                         icon: Icons.receipt_long_outlined,
                         color: kInfo,
-                        sub: '${r['cancelled'] ?? 0} ملغي',
+                        sub: '${r['orders'] ?? 0} مكتمل · ${r['cancelled'] ?? 0} ملغي',
                       ),
                     ),
                     SizedBox(

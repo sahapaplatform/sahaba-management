@@ -68,7 +68,11 @@ class _OverviewView extends StatelessWidget {
                         label: 'مبيعات النهاردة',
                         value: money(sales),
                         icon: Icons.payments_outlined,
-                        sub: '${today.where((o) => '${o['status']}' != 'cancelled').length} طلب',
+                        // «عدد الطلبات» = كل اللي دخل النهاردة، بما فيه الملغي؛ والمكتمل بيتكتب جنبه.
+                        // من غير كده التاجر بيشوف ٢ هنا و١٠ في الطلبات ومش عارف مين الصح.
+                        sub: today.isEmpty
+                            ? 'مفيش طلبات'
+                            : '${today.length} طلب · ${today.where((o) => '${o['status']}' != 'cancelled').length} مكتمل',
                       ),
                     ),
                     SizedBox(
