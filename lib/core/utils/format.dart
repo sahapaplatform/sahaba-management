@@ -67,11 +67,16 @@ String itemsCount(int n) {
   return '$n صنف';
 }
 
+/// الساعة اللي التطبيق بيحسب عليها «النهاردة» و«قبل كام» ووقت آخر تحميل.
+/// في التشغيل العادي دي الساعة الحقيقية. التستات بتثبّتها على وقت واحد
+/// عشان اللقطات ما تتغيّرش بين تشغيلة وتشغيلة.
+DateTime Function() clockNow = DateTime.now;
+
 /// «قبل كام» بالعربي المختصر.
 String ago(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '—';
-  final diff = DateTime.now().difference(d);
+  final diff = clockNow().difference(d);
   if (diff.inMinutes < 1) return 'دلوقتى';
   if (diff.inMinutes < 60) return 'قبل ${_unit(diff.inMinutes, 'دقيقة', 'دقيقتين', 'دقايق')}';
   if (diff.inHours < 24) return 'قبل ${_unit(diff.inHours, 'ساعة', 'ساعتين', 'ساعات')}';

@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../network/api.dart';
 import '../network/merchant_api.dart';
+import '../utils/format.dart';
 
 /// مصدر البيانات الوحيد للوحة: كل الشاشات بتقرا من هنا، وكل نداء بيمر على
 /// توكن المتجر، فمفيش شاشة بتقدر تشوف غير بيانات متجرها.
@@ -98,7 +99,7 @@ class StoreRepo extends ChangeNotifier {
       final j = await MerchantApi.get('merchant/orders', query: {'limit': '200'});
       final got = (j['orders'] as List?) ?? [];
       orders = got.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      ordersAt = DateTime.now();
+      ordersAt = clockNow();
       ordersError = false;
       _oldest = orders.isEmpty ? null : '${orders.last['created_at']}';
       hasOlder = orders.length >= 200;

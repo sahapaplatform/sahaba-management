@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../domain/overview_repo.dart';
 import 'overview_state.dart';
+import '../../../core/utils/format.dart';
 
 /// متوسط الفاتورة: مبيعات اليوم مقسومة على عدد الطلبات اللي اتحسبت فعلًا.
 /// الطلب الملغي مالوش مبيعات، فمايصحّش يبقى في المقام: كان بيقلل المتوسط
@@ -33,7 +34,7 @@ class OverviewCubit extends Cubit<OverviewState> {
   void _sync() {
     if (isClosed) return;
     final orders = _repo.orders;
-    final now = DateTime.now();
+    final now = clockNow();
     final today = orders.where((o) {
       final d = DateTime.tryParse('${o['created_at']}')?.toLocal();
       return d != null && d.year == now.year && d.month == now.month && d.day == now.day;

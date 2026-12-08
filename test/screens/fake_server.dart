@@ -6,6 +6,7 @@ import 'package:sahaba_merchant/core/data/session.dart';
 import 'package:sahaba_merchant/core/data/store_repo.dart';
 import 'package:sahaba_merchant/core/network/api.dart';
 import 'package:sahaba_merchant/core/network/merchant_api.dart';
+import 'package:sahaba_merchant/core/utils/format.dart';
 
 /// سيرفر وهمى واحد بيرد على كل نداءات اللوحة ببيانات ثابتة، عشان لقطات
 /// الشاشات (golden) تطلع بنفس المحتوى قبل وبعد إعادة التنظيم.
@@ -134,16 +135,7 @@ class FakeServer {
   /// ساعات»، فلو الـCI اشتغل بين ١٢ و٣ الفجر الطلب يقع على إمبارح و«مبيعات
   /// النهاردة» تبقى صفر — يعني اللقطة كانت بتفشل حسب الساعة.
   /// الترتيب محفوظ: الفرق الأكبر بيطلع وقت أقدم.
-  String _ago(Duration d) {
-    final now = DateTime.now();
-    // الفروق الكبيرة (أيام) زي ما هي؛ اللي بتتحسب بالساعات بتتثبّت على
-    // النهاردة عشان عدّاد «النهاردة» مايتغيّرش.
-    if (d >= const Duration(days: 1)) {
-      return now.toUtc().subtract(d).toIso8601String();
-    }
-    final midnight = DateTime(now.year, now.month, now.day);
-    return midnight.add(const Duration(days: 1) - d).toUtc().toIso8601String();
-  }
+  String _ago(Duration d) => clockNow().subtract(d).toUtc().toIso8601String();
 
   List<Map<String, dynamic>> get orders => [
     {
