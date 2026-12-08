@@ -59,6 +59,15 @@
       font-display: block;
     }
   </style>
+  <script>
+    /*
+      أول ما Flutter يرسم أول إطار بيبعت `flutter-first-frame`. بنسجّله هنا في
+      الـhead قبل ما flutter_bootstrap.js يبدأ، عشان لو الإطار جه بسرعة (كاش أو
+      سيرفس وركر) الحدث ميتفوّتش والشاشة تفضل على ٩٢٪ للأبد.
+    */
+    window.__firstFrame = false;
+    window.addEventListener('flutter-first-frame', function () { window.__firstFrame = true; });
+  </script>
 </head>
 <body>
   <div id="splash">
@@ -68,8 +77,8 @@
     <div class="p" id="splash-pct">0%</div>
     <div class="slow" id="splash-slow">لسه بنحمّل… النت عندك بطيء شوية، استحمل شوية كمان.</div>
     <div id="splash-error">
-      <div class="t">التحميل واقف</div>
-      <div class="s">النت بطيء أو مقطوع — جرّب تاني بعد شوية.</div>
+      <div class="t" id="splash-error-t">التحميل واقف</div>
+      <div class="s" id="splash-error-s">النت بطيء أو مقطوع — جرّب تاني بعد شوية.</div>
       <button type="button" onclick="location.reload()">جرّب تاني</button>
     </div>
   </div>
@@ -78,7 +87,7 @@
     (function () {
       var bar = document.querySelector('#splash .bar i');
       var label = document.getElementById('splash-pct');
-      var shown = 0, target = 4;
+      var shown = 0, target = 4, done = false;
 
       function paint() {
         if (bar) bar.style.width = shown + '%';
@@ -110,7 +119,32 @@
         if (target < 92) target = Math.min(92, target + 0.5);
       }, 400);
 
+      // قفل الشاشة على أول إطار حقيقي. بنقفل من تلات طرق: الحدث، أو ظهور شجرة
+      // Flutter في الصفحة، أو علم الحدث اللي اتسجّل في الـhead — عشان لو واحدة
+      // منهم بس اشتغلت الشاشة متفضلش واقفة على ٩٢٪.
+      function dismiss() {
+        if (done) return;
+        done = true;
+        clearTimeout(slowTimer);
+        clearTimeout(stallTimer);
+        clearTimeout(deadTimer);
+        clearInterval(creep);
+        clearInterval(smooth);
+        shown = 100;
+        paint();
+        var s = document.getElementById('splash');
+        if (!s) return;
+        s.style.opacity = '0';
+        setTimeout(function () { s.remove(); }, 260);
+      }
+      window.__splashDone = dismiss;
+
       var smooth = setInterval(function () {
+        if (done) return;
+        if (window.__firstFrame || document.querySelector('flutter-view, flt-glass-pane')) {
+          dismiss();
+          return;
+        }
         if (shown < target) {
           shown = Math.min(target, shown + Math.max(0.7, (target - shown) * 0.2));
           paint();
@@ -124,12 +158,25 @@
         if (slow) slow.className = 'slow on';
       }, 12000);
 
-      // فشل حقيقي بس: ملف أساسي رجع error، أو مفيش أي تقدّم خالص بعد ٦٠ ثانية.
+      // وقفة حقيقية: ٤٥ ثانية من غير أول إطار — بنقولها بصراحة وبنعطي زرار
+      // تحديث، بدل شريط بيفضل عند ٩٢٪ ومفيش أي حاجة تتعمل.
+      var stallTimer = setTimeout(function () {
+        if (done) return;
+        var t = document.getElementById('splash-error-t');
+        var sub = document.getElementById('splash-error-s');
+        if (t) t.textContent = 'التحميل واخد وقت أطول من المعتاد';
+        if (sub) sub.textContent = 'الصفحة لسه بتحمّل — جرّب تحديثها.';
+        var err = document.getElementById('splash-error');
+        if (err) err.className = 'on';
+      }, 45000);
+
+      // فشل حقيقي: ملف أساسي رجع error، أو مفيش أي تقدّم خالص بعد ٦٠ ثانية.
       var failed = false;
       window.__splashFail = function () {
-        if (failed) return;
+        if (failed || done) return;
         failed = true;
         clearTimeout(slowTimer);
+        clearTimeout(stallTimer);
         clearTimeout(deadTimer);
         clearInterval(creep);
         clearInterval(smooth);
@@ -139,6 +186,10 @@
         if (p) p.style.display = 'none';
         var slow = document.getElementById('splash-slow');
         if (slow) slow.className = 'slow';
+        var t = document.getElementById('splash-error-t');
+        if (t) t.textContent = 'التحميل واقف';
+        var sub = document.getElementById('splash-error-s');
+        if (sub) sub.textContent = 'النت بطيء أو مقطوع — جرّب تاني بعد شوية.';
         var err = document.getElementById('splash-error');
         if (err) err.className = 'on';
       };
@@ -155,19 +206,9 @@
         if (shown < 10) window.__splashFail();
       }, 60000);
 
-      // بنقفل الشاشة على أول إطار حقيقي من Flutter — مش بعداد ثابت.
-      window.addEventListener('flutter-first-frame', function () {
-        clearTimeout(slowTimer);
-        clearTimeout(deadTimer);
-        clearInterval(creep);
-        clearInterval(smooth);
-        shown = 100;
-        paint();
-        var s = document.getElementById('splash');
-        if (!s) return;
-        s.style.opacity = '0';
-        setTimeout(function () { s.remove(); }, 260);
-      });
+      window.addEventListener('flutter-first-frame', dismiss);
+      // الإطار ممكن يكون جه قبل ما السكربت ده يشتغل (كاش/سيرفس وركر).
+      if (window.__firstFrame) dismiss();
     })();
   </script>
 </body>
