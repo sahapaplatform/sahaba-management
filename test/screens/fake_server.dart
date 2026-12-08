@@ -129,10 +129,21 @@ class FakeServer {
         ],
       };
 
-  /// تواريخ الطلبات بتتحسب من دلوقتي بفرق ثابت، عشان نص «قبل ٣ ساعات»
-  /// يفضل زي ما هو مهما اتاخدت اللقطة.
-  String _ago(Duration d) =>
-      DateTime.now().toUtc().subtract(d).toIso8601String();
+  /// تواريخ الطلبات بتتحسب من نص الليل النهاردة مش من «دلوقتي»، عشان الطلب
+  /// يفضل «النهاردة» مهما كان وقت تشغيل التست. قبل كده كانت «دلوقتي ناقص ٣
+  /// ساعات»، فلو الـCI اشتغل بين ١٢ و٣ الفجر الطلب يقع على إمبارح و«مبيعات
+  /// النهاردة» تبقى صفر — يعني اللقطة كانت بتفشل حسب الساعة.
+  /// الترتيب محفوظ: الفرق الأكبر بيطلع وقت أقدم.
+  String _ago(Duration d) {
+    final now = DateTime.now();
+    // الفروق الكبيرة (أيام) زي ما هي؛ اللي بتتحسب بالساعات بتتثبّت على
+    // النهاردة عشان عدّاد «النهاردة» مايتغيّرش.
+    if (d >= const Duration(days: 1)) {
+      return now.toUtc().subtract(d).toIso8601String();
+    }
+    final midnight = DateTime(now.year, now.month, now.day);
+    return midnight.add(const Duration(days: 1) - d).toUtc().toIso8601String();
+  }
 
   List<Map<String, dynamic>> get orders => [
     {

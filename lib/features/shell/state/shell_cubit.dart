@@ -14,13 +14,10 @@ class ShellCubit extends Cubit<ShellState> {
 
   final StoreSettingsRepo _store;
 
-  /// أول مرة: بنقرا الشاشة من العنوان، وإلا آخر شاشة في التاب، وإلا الأولى.
+  /// أول مرة: المسار اللي في العنوان هو الحكم — معروف بيفتح تابته، ومجهول
+  /// بيروح «نظرة عامة». التاب المحفوظ بيتستخدم بس لما العنوان مفيهوش مسار.
   void init() {
-    final fromUrl = urlPath();
-    final path = fromUrl != null && appRoutes.any((r) => r.path == fromUrl)
-        ? fromUrl
-        : (storedPath() ?? appRoutes.first.path);
-    final i = routeIndex(path);
+    final i = initialScreenIndex(urlPath: urlPath(), storedPath: storedPath());
     writeUrl(appRoutes[i].path);
     storePath(appRoutes[i].path);
     emit(state.copyWith(index: i));
