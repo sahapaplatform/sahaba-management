@@ -8,6 +8,55 @@ import '../domain/subscription_repo.dart';
 import '../state/subscription_cubit.dart';
 import '../state/subscription_state.dart';
 
+/// اسم نوع حركة الدفتر بالعربي في شاشة الاشتراك والفواتير.
+///
+/// السيرفر بيرجّع النوع كمفتاح إنجليزي (`coupon_discount`، `cancel_penalty`...)،
+/// والتعريب بيحصل هنا في الواجهة لكل الصفوف — القديمة والجديدة — ومفيش أي
+/// تغيير على الـAPI أو الداتابيز.
+/// القائمة دي نسخة الـCHECK constraint على `restaurant_billing_entries.kind`
+/// في sahaba-db (آخر نسخة: migration 20261208150000_ads_pause_credits_account
+/// = ١٦ نوع). نوع جديد هناك لازم يتضاف هنا، والتست بيمسك اللي ناقص.
+const billingKinds = <String>[
+  'commission',
+  'fixed_fee',
+  'over_cap_fee',
+  'subscription_fee',
+  'min_topup',
+  'adjustment',
+  'settlement',
+  'platform_discount',
+  'delivery_fee',
+  'food_credit',
+  'payment_fee',
+  'cancel_trip',
+  'refund_food',
+  'cancel_penalty',
+  'coupon_discount',
+  'ads_credit',
+];
+
+/// النوع اللي مش في القائمة بيطلع «نوع غير معروف» — مش المفتاح الإنجليزي
+/// الخام. القاعدة: مفيش نص إنجليزي على شاشة التاجر.
+String billingKindAr(String kind) => switch (kind) {
+      'commission' => 'عمولة',
+      'fixed_fee' => 'رسم ثابت',
+      'over_cap_fee' => 'رسم تجاوز السقف',
+      'min_topup' => 'فرق الحد الأدنى',
+      'subscription_fee' => 'رسوم اشتراك',
+      'payment_fee' => 'رسوم الدفع الإلكتروني',
+      'delivery_fee' => 'رسوم توصيل',
+      'food_credit' => 'أكل مدفوع أونلاين لسحابة',
+      'platform_discount' => 'خصم ممول من سحابة',
+      'adjustment' => 'تعديل',
+      'settlement' => 'دفعة اتسددت',
+      'cancel_trip' => 'إلغاء توصيل',
+      'refund_food' => 'مرتجع أكل',
+      'cancel_penalty' => 'غرامة إلغاء',
+      'coupon_discount' => 'خصم كوبون',
+      'ads_credit' => 'رصيد إعلانات',
+      _ => 'نوع غير معروف',
+    };
+
 /// الاشتراك والفواتير: الباقة الحالية، استهلاك سقف الطلبات، والمستحق الشهرى
 /// بحركاته. الكروت دى ثابتة فى لوحة التاجر مهما كانت إعدادات الإخفاء — الإخفاء
 /// بيخص تطبيق العميل/الاستقبال بس (قرار أحمد 2026-12-07).
@@ -514,20 +563,6 @@ class _MonthTile extends StatefulWidget {
 class _MonthTileState extends State<_MonthTile> {
   late bool _open = widget.initiallyOpen;
 
-  static const _kinds = <String, String>{
-    'commission': 'عمولة',
-    'fixed_fee': 'رسم ثابت',
-    'over_cap_fee': 'رسم تجاوز السقف',
-    'min_topup': 'فرق الحد الأدنى',
-    'subscription_fee': 'رسوم اشتراك',
-    'payment_fee': 'رسوم الدفع الإلكتروني',
-    'delivery_fee': 'رسوم توصيل',
-    'food_credit': 'أكل مدفوع أونلاين لسحابة',
-    'platform_discount': 'خصم ممول من سحابة',
-    'adjustment': 'تعديل',
-    'settlement': 'دفعة اتسددت',
-  };
-
   num _n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
 
   String _sgn(num v) =>
@@ -641,7 +676,7 @@ class _MonthTileState extends State<_MonthTile> {
                 child: Row(children: [
                   Expanded(
                     child: Text(
-                      '${dateOf('${e['created_at']}')} · ${_kinds['${e['kind']}'] ?? e['kind']}'
+                      '${dateOf('${e['created_at']}')} · ${billingKindAr('${e['kind']}')}'
                       '${e['order_number'] == null ? '' : ' · #${e['order_number']}'}',
                       style: const TextStyle(fontSize: 12.5, color: kMuted),
                       maxLines: 1,
