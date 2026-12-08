@@ -308,6 +308,35 @@ class _PriceSummary extends StatelessWidget {
   }
 }
 
+/// اسم حالة الحملة بالعربي + لونها.
+///
+/// السيرفر بيرجّع الحالة كود إنجليزي (`active`، `paused`، `rejected`...)،
+/// والخريطة هنا في الواجهة — مفيش أي تغيير على الـAPI أو الداتابيز.
+/// الحالة اللي مش في الخريطة بتطلع «حالة غير معروفة»، مش الكود الإنجليزي:
+/// أحمد عاوز كل النصوص عربي، والكود الخام مش بيقول للتاجر حاجة.
+(String, Color) campaignStatusPill(String status) => switch (status) {
+      'active' => ('شغالة', kBrand),
+      'paused' => ('موقوفة', kWarn),
+      'pending' || 'under_review' => ('بانتظار المراجعة', kWarn),
+      'approved' => ('متوافق عليها', kBrand),
+      'rejected' => ('مرفوضة', kDanger),
+      'failed' => ('فشلت', kDanger),
+      'finished' || 'expired' || 'closed' => ('منتهية', kMuted),
+      'cancelled' => ('ملغية', kMuted),
+      'refund_pending' => ('مستنية استرداد', kWarn),
+      'duplicate' => ('مكررة', kMuted),
+      _ => ('حالة غير معروفة', kMuted),
+    };
+
+/// اسم حالة طلب الإعلان بالعربي. نفس القاعدة: مفيش كود إنجليزي على الشاشة.
+(String, Color) adsRequestStatusPill(String status) => switch (status) {
+      'approved' => ('اتوافق', kBrand),
+      'rejected' => ('مرفوض', kDanger),
+      'cancelled' => ('ملغي', kMuted),
+      'pending' || 'under_review' => ('مستني موافقة', kWarn),
+      _ => ('حالة غير معروفة', kMuted),
+    };
+
 class _CampaignRow extends StatelessWidget {
   final Map<String, dynamic> c;
   const _CampaignRow({required this.c});
@@ -316,6 +345,7 @@ class _CampaignRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = '${c['status']}';
     final active = status == 'active';
+    final (statusLabel, statusColor) = campaignStatusPill(status);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
@@ -340,16 +370,7 @@ class _CampaignRow extends StatelessWidget {
             ],
           ),
         ),
-        Pill(
-          active
-              ? 'شغالة'
-              : status == 'finished'
-                  ? 'خلصت'
-                  : status == 'pending'
-                      ? 'مستنية'
-                      : status,
-          active ? kBrand : (status == 'pending' ? kWarn : kMuted),
-        ),
+        Pill(statusLabel, statusColor),
       ]),
     );
   }
@@ -362,12 +383,7 @@ class _RequestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = '${r['status']}';
-    final (label, color) = switch (status) {
-      'approved' => ('اتوافق', kBrand),
-      'rejected' => ('مرفوض', kDanger),
-      'cancelled' => ('ملغي', kMuted),
-      _ => ('مستني موافقة', kWarn),
-    };
+    final (label, color) = adsRequestStatusPill(status);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
