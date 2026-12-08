@@ -47,6 +47,9 @@ jobs:
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      # الإعداد حسب البيئة: firebase.json للإنتاج (سوبابيز الإنتاج بس في الـCSP)،
+      # وfirebase.staging.json لشينل الـpreview (بيسمح بمشروع الستيدج كمان).
+      # لو الستيدج اتحط في الإنتاج، النسخة اللايف تقدر تكلّم قاعدة الستيدج.
       - name: Deploy
         env:
           PROJECT: sahaba-cloud
@@ -55,5 +58,5 @@ jobs:
           if [ "$CHANNEL" = "live" ]; then
             npx -y firebase-tools@latest deploy --only hosting --project "$PROJECT" --non-interactive
           else
-            npx -y firebase-tools@latest hosting:channel:deploy preview-verify --project "$PROJECT" --expires 7d --non-interactive
+            npx -y firebase-tools@latest hosting:channel:deploy preview-verify --project "$PROJECT" --expires 7d --config firebase.staging.json --non-interactive
           fi
