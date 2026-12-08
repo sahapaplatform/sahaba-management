@@ -21,5 +21,6 @@ class AppRepo {
 
   Future<void> logout() => _session.logout();
 
-  Future<void> expire() => _session.expire();
+  Future<void> expire({String? code, String? message}) =>
+      _session.expire(code: code, message: message);
 }

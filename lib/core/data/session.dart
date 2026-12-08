@@ -116,13 +116,16 @@ class Session extends ChangeNotifier {
   /// **بسببها** — «انتهت الجلسة» أو «كود الدخول اتغيّر» لو السيرفر رفض التجديد
   /// بكود `MERCHANT_CODE_ROTATED`. الرجوع الصامت كان بيخلي التاجر فاكر إن
   /// اللوحة بايظة (شكوى ٢٠٢٦-١٢-٠٧).
-  Future<void> expire({String? code}) async {
+  Future<void> expire({String? code, String? message}) async {
     if (store == null) return;
-    final reason = code ?? Api.refreshErrorCode;
+    final reason = code ?? Api.refreshErrorCode ?? Api.lastAuthError?.code;
+    final text = message ?? Api.refreshErrorText ?? Api.lastAuthError?.message;
     Api.refreshErrorCode = null;
+    Api.refreshErrorText = null;
+    Api.lastAuthError = null;
     error = null;
     await logout();
-    notice = sessionNoticeText(reason);
+    notice = sessionNoticeText(reason, text);
     notifyListeners();
   }
 }

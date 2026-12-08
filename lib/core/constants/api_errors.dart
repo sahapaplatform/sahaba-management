@@ -31,5 +31,12 @@ const codeRotatedText = 'كود الدخول اتغيّر. ادخل بكود ا�
 const sessionEndedText = 'انتهت الجلسة، ادخل كود المتجر تاني';
 
 /// نص شاشة الدخول بعد ما الجلسة تقع من غير إجراء من التاجر.
-String sessionNoticeText(String? code) =>
-    code == 'MERCHANT_CODE_ROTATED' ? codeRotatedText : sessionEndedText;
+///
+/// عقد `MERCHANT_CODE_ROTATED` (اللايف، `merchant` v39): السيرفر بيبعت
+/// `message` عربي مع الكود، وبنعرضه **زي ما هو**. النص الثابت هنا احتياطي
+/// لو الرد جه بلا رسالة.
+String sessionNoticeText(String? code, [String? serverMessage]) {
+  if (code != 'MERCHANT_CODE_ROTATED') return sessionEndedText;
+  final m = (serverMessage ?? '').trim();
+  return m.isEmpty ? codeRotatedText : m;
+}

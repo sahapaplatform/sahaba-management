@@ -55,6 +55,14 @@ class Api {
   /// وبيتمسح أول ما التجديد ينجح.
   static String? refreshErrorCode;
 
+  /// رسالة السيرفر العربية اللي جت مع كود الخطأ — بنعرضها زي ما هي بدل ما
+  /// نخترع نص من عندنا (عقد `MERCHANT_CODE_ROTATED`).
+  static String? refreshErrorText;
+
+  /// آخر خطأ ٤٠١ من أي نداء، عشان شاشة الدخول تعرف السبب حتى لو التجديد
+  /// نفسه هو اللي فشل.
+  static ApiError? lastAuthError;
+
   static Future<bool>? _refreshing;
 
   /// التوكن بيعيش ٣٠ يوم. أول 401 بنحاول نجيبه من جديد مرة واحدة بهدوء.
@@ -74,13 +82,16 @@ class Api {
       if (r.statusCode != 200) {
         final j = _decode(r);
         final c = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';
+        final m = j is Map ? '${j['message'] ?? ''}'.trim() : '';
         refreshErrorCode = c.isEmpty ? null : c;
+        refreshErrorText = m.isEmpty ? null : m;
         return false;
       }
       final j = jsonDecode(r.body);
       if (j is! Map || j['token'] is! String) return false;
       token = j['token'] as String;
       refreshErrorCode = null;
+      refreshErrorText = null;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(Config.tokenKey, token!);
       return true;
@@ -156,7 +167,11 @@ class Api {
       final code = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';
       final raw = j is Map ? j['message'] : null;
       final msg = raw == null ? '' : '$raw'.trim();
-      throw ApiError(r.statusCode, code, msg.isEmpty ? null : msg);
+      final err = ApiError(r.statusCode, code, msg.isEmpty ? null : msg);
+      // كود التجديد أخص من كود النداء الأصلي (النداء بيرجّع EXPIRED_TOKEN
+      // والتجديد بيرجّع MERCHANT_CODE_ROTATED)، فبنحتفظ بالأخص.
+      if (err.isAuth && refreshErrorCode == null) lastAuthError = err;
+      throw err;
     }
     return j;
   }

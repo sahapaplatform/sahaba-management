@@ -25,10 +25,16 @@ http.Response _json(Object body, int status) => http.Response.bytes(
 );
 
 /// نداء بيفشل بـ401 والتجديد بيفشل بالكود اللي بنحدده، زي ما بيحصل على اللايف.
-Future<void> _failWithRefreshCode(String refreshError) async {
+Future<void> _failWithRefreshCode(
+  String refreshError, {
+  String? serverMessage,
+}) async {
   Api.client = MockClient((req) async {
     if (req.url.path.endsWith('/refresh')) {
-      return _json({'error': refreshError}, 401);
+      return _json({
+        'error': refreshError,
+        if (serverMessage != null) 'message': serverMessage,
+      }, 401);
     }
     return _json({'error': 'EXPIRED_TOKEN'}, 401);
   });
@@ -78,6 +84,21 @@ void main() {
     expect(Session.i.notice, isNot(sessionEndedText));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.get(Config.tokenKey), isNull);
+  });
+
+  test('رسالة السيرفر العربية بتتعرض زي ما هي مع كود التدوير', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      Config.tokenKey: 'old-token',
+      Config.storeKey: '{"id":"s1","name":"SheepBurger"}',
+    });
+    await Session.i.restore();
+
+    await _failWithRefreshCode(
+      'MERCHANT_CODE_ROTATED',
+      serverMessage: 'كود الدخول اتغيّر. ادخل بكود المتجر الجديد.',
+    );
+
+    expect(Session.i.notice, 'كود الدخول اتغيّر. ادخل بكود المتجر الجديد.');
   });
 
   test('401 عادي: رسالة انتهاء الجلسة العادية', () async {
