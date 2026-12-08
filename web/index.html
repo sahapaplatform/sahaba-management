@@ -18,7 +18,7 @@
     #splash {
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 14px;
-      background: #F4F7F5; font-family: system-ui, "Segoe UI", sans-serif; color: #1A2B22;
+      background: #F4F7F5; font-family: 'SahabaSplash', system-ui, "Segoe UI", sans-serif; color: #1A2B22;
       transition: opacity .25s ease;
     }
     #splash img { width: 132px; height: auto; }
@@ -41,6 +41,22 @@
       margin-top: 6px; padding: 8px 18px; font: inherit; font-size: 13px;
       color: #0F6944; background: #fff; border: 1px solid #0F6944;
       border-radius: 8px; cursor: pointer;
+    }
+  </style>
+  <style>
+    /*
+      خط العربي لشاشة التحميل: ملف مضمّن مع التطبيق على نفس الدومين (مش من
+      gstatic ومش من خطوط الجهاز). من غيره على جهاز مفيهوش خط عربي (لينكس/CI،
+      أو ويندوز نضيف) كل نصوص الشاشة بتطلع مربعات — وهي أول حاجة أي حد بيشوفها.
+      الملف مقصوص على الحروف اللي الشاشة بتكتبها فعلًا؛ لو النص اتغيّر،
+      test/splash_font_test.dart هيفشل ويقولك تعيد توليده:
+        python3 -m fontTools.subset assets/fonts/Cairo-Regular.ttf \
+          --unicodes="<حروف الشاشة>" --no-hinting --output-file=web/fonts/splash-arabic.ttf
+    */
+    @font-face {
+      font-family: 'SahabaSplash';
+      src: url('fonts/splash-arabic.ttf') format('truetype');
+      font-display: block;
     }
   </style>
 </head>
