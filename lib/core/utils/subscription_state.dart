@@ -103,7 +103,7 @@ SubState subStateOf(Map<String, dynamic>? s, {DateTime? now}) {
   final planName = '${s['plan_name'] ?? ''}'.trim();
   final starts = _day(s['starts_at']);
   final ends = _day(s['ends_at']);
-  final today = _day(now ?? DateTime.now())!;
+  final today = _day(now ?? clockNow())!;
   final status = '${s['status'] ?? ''}'.trim();
   final rawLeft = ends == null ? null : _days(today, ends);
   final daysLeft = rawLeft == null ? null : (rawLeft < 0 ? 0 : rawLeft);

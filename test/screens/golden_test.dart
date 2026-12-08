@@ -26,6 +26,7 @@ import 'package:sahaba_merchant/features/subscription/presentation/subscription_
 
 import 'fake_server.dart';
 import 'test_fonts.dart';
+import 'package:sahaba_merchant/core/utils/format.dart';
 
 /// لقطات الشاشات (golden): كل شاشة بتترسم بنفس البيانات الوهمية قبل وبعد
 /// إعادة تنظيم الكود، فالمقارنة بتوريك أى فرق بصري.
@@ -35,11 +36,7 @@ import 'test_fonts.dart';
 ///
 /// الخطوط (Cairo + أيقونات Material) بتتحمّل من ملفات المشروع، عشان العربي
 /// يترسم صح مش مربعات.
-Widget _inShell(
-  Widget page, {
-  int current = 1,
-  Size size = const Size(1280, 900),
-}) {
+Widget _inShell(Widget page, {int current = 1, Size size = const Size(1280, 900)}) {
   final wide = size.width >= 980;
   return MaterialApp(
     theme: testTheme(),
@@ -50,7 +47,9 @@ Widget _inShell(
     builder: (c, child) =>
         Directionality(textDirection: TextDirection.rtl, child: child!),
     home: Scaffold(
-      appBar: wide ? null : AppBar(title: const Text('لوحة التاجر')),
+      appBar: wide
+          ? null
+          : AppBar(title: const Text('لوحة التاجر')),
       body: wide
           ? Row(
               children: [
@@ -61,9 +60,7 @@ Widget _inShell(
                   onSelect: (_) {},
                 ),
                 const VerticalDivider(width: 1),
-                Expanded(
-                  child: ColoredBox(color: kBg, child: page),
-                ),
+                Expanded(child: ColoredBox(color: kBg, child: page)),
               ],
             )
           : ColoredBox(color: kBg, child: page),
@@ -72,17 +69,16 @@ Widget _inShell(
 }
 
 Widget _plain(Widget page) => RepositoryProvider<AppRepo>(
-  create: (_) => AppRepo(Session.i),
-  child: MaterialApp(
-    theme: testTheme(),
-    locale: const Locale('ar', 'EG'),
-    supportedLocales: const [Locale('ar', 'EG')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    builder: (c, child) =>
-        Directionality(textDirection: TextDirection.rtl, child: child!),
-    home: page,
-  ),
-);
+      create: (_) => AppRepo(Session.i),
+      child: MaterialApp(
+      theme: testTheme(),
+      locale: const Locale('ar', 'EG'),
+      supportedLocales: const [Locale('ar', 'EG')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (c, child) =>
+          Directionality(textDirection: TextDirection.rtl, child: child!),
+      home: page,
+    ));
 
 Future<void> _pump(
   WidgetTester tester,
@@ -150,18 +146,10 @@ class _ClockLineComparator extends LocalFileComparator {
     }
     if (diff == 0) return true;
 
-    // هيدر الشاشة: العنوان + سطر «آخر تحديث HH:MM». الساعة بتتغيّر مع كل
-    // تشغيل، فمسموح بفرق جوه الشريط العلوي بس (أول ١٧٠ بكسل) وبحد أقصى
-    // ٢٠٠٠٠ بكسل. أي فرق تحت الشريط ده = فشل عادي زي ما كان.
-    // فرق صغير جدًا في أي مكان = ضجيج رسم عادي.
-    if (diff < 4000) return true;
-
-    // فرق أكبر من كده لازم يكون كله جوه الشريط العلوي.
-    final inHeader = maxY < 170;
-    return inHeader && diff < 20000;
-  }
-
-  /// بيفصل الفرق الكلي ويرجع true لو الفرق أقل من الحد المسموح.
+    // مستطيل سطر الساعة: أعلى الشاشة، سطر واحد قصير.
+    final inClockLine = maxY < 140 && (maxY - minY) < 40 && (maxX - minX) < 340;
+    return inClockLine && diff < 4000;
+  }  /// بيفصل الفرق الكلي ويرجع true لو الفرق أقل من الحد المسموح.
   Future<bool> _withinStray(Uint8List imageBytes, Uri golden) async {
     final goldenBytes = await getGoldenBytes(golden);
     final actual = img.decodePng(imageBytes);
@@ -193,9 +181,11 @@ const _sizes = <String, Size>{
 void main() {
   setUpAll(() async {
     final base = goldenFileComparator as LocalFileComparator;
-    goldenFileComparator = _ClockLineComparator(
-      base.basedir.resolve('screens/'),
-    );
+    goldenFileComparator = _ClockLineComparator(base.basedir.resolve('screens/'));
+    // ساعة التطبيق كلها (سطر «آخر تحديث»، «قبل كام»، وعدّاد «النهاردة») بتتقرا
+    // من هنا، وتواريخ البيانات الوهمية بتتحسب منها كمان. تثبيتها على وقت واحد
+    // بيخلّي اللقطات ثابتة من غير أي سماحية زيادة في المقارنة.
+    clockNow = () => DateTime(2026, 12, 8, 13, 34);
     await initializeDateFormatting('ar');
     await loadTestFonts();
   });
@@ -219,11 +209,7 @@ void main() {
     testWidgets('لقطة $name', (tester) async {
       useFakeServer(FakeServer());
       for (final entry in _sizes.entries) {
-        await _pump(
-          tester,
-          _inShell(build(), size: entry.value),
-          size: entry.value,
-        );
+        await _pump(tester, _inShell(build(), size: entry.value), size: entry.value);
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/${name}_${entry.key}.png'),
@@ -235,15 +221,9 @@ void main() {
   testWidgets('لقطة الهيكل', (tester) async {
     useFakeServer(FakeServer());
     for (final entry in _sizes.entries) {
-      await _pump(
-        tester,
-        _plain(const Shell(storeName: 'مطعم النخلة')),
-        size: entry.value,
-      );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/shell_${entry.key}.png'),
-      );
+      await _pump(tester, _plain(const Shell(storeName: 'مطعم النخلة')), size: entry.value);
+      await expectLater(find.byType(MaterialApp),
+          matchesGoldenFile('goldens/shell_${entry.key}.png'));
     }
   });
 
@@ -264,10 +244,8 @@ void main() {
     await tester.tap(find.text('خصم جديد').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/sheet_discount_desktop.png'),
-    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/sheet_discount_desktop.png'));
   });
 
   testWidgets('لقطة شيت صنف جديد', (tester) async {
@@ -276,10 +254,8 @@ void main() {
     await tester.tap(find.text('صنف جديد').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/sheet_item_desktop.png'),
-    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/sheet_item_desktop.png'));
   });
 
   testWidgets('لقطة شيت طلب إعلان', (tester) async {
@@ -288,10 +264,8 @@ void main() {
     await tester.tap(find.text('طلب إعلان').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/sheet_ad_request_desktop.png'),
-    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/sheet_ad_request_desktop.png'));
   });
 
   testWidgets('لقطة شيت حظر رقم', (tester) async {
@@ -300,9 +274,7 @@ void main() {
     await tester.tap(find.text('حظر رقم').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/sheet_block_phone_desktop.png'),
-    );
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/sheet_block_phone_desktop.png'));
   });
 }

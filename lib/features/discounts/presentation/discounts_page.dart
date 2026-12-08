@@ -140,7 +140,7 @@ class _DiscountsView extends StatelessWidget {
     StateSetter? refresh;
 
     Future<void> pickDate(bool isStart, StateSetter setSt) async {
-      final now = DateTime.now();
+      final now = clockNow();
       final first = isStart ? DateTime(now.year - 1) : (starts ?? now);
       final picked = await showDatePicker(
         context: context,

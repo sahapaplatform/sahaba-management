@@ -491,7 +491,7 @@ class _SubscriptionView extends StatelessWidget {
 
     // الشهور اللي بتتعرض: اللي فيها حركات + اللي إجماليها مش صفر + الشهر
     // الحالي. الشهور الفاضية مش بتتعرض — صفوف بصفر مش معلومة (قرار ٧ ديسمبر).
-    final now = DateTime.now();
+    final now = clockNow();
     final currentKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final keys = <String>{
       ...byMonth.keys,
