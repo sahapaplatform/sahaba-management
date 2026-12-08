@@ -15,6 +15,12 @@ num averageInvoice(List<Map<String, dynamic>> today) {
   return sales / counted.length;
 }
 
+/// عدد «طلبات جديدة»: كل الطلبات اللي حالتها new، مهما كان تاريخها.
+/// شاشة الاستقبال بتعدّها بنفس الطريقة («جديد ٩»)، وكان الكارت هنا بيعدّ
+/// طلبات النهاردة بس — فكان بيقول ٠ وفيه ٩ طلبات مستنية من أيام فاتت.
+int newOrdersCount(List<Map<String, dynamic>> orders) =>
+    orders.where((o) => '${o['status']}' == 'new').length;
+
 /// النظرة العامة: تحميل الطلبات وحساب أرقام النهاردة.
 class OverviewCubit extends Cubit<OverviewState> {
   OverviewCubit(this._repo) : super(const OverviewState()) {
@@ -46,7 +52,7 @@ class OverviewCubit extends Cubit<OverviewState> {
       orders: orders,
       today: today,
       sales: sales,
-      fresh: today.where((o) => '${o['status']}' == 'new').length,
+      fresh: newOrdersCount(orders),
       average: averageInvoice(today),
       subscription: _repo.subscription,
       loading: _repo.loading,
