@@ -86,7 +86,9 @@ class _OverviewView extends StatelessWidget {
                         value: intNum(fresh),
                         icon: Icons.notifications_active_outlined,
                         color: fresh > 0 ? kWarn : kMuted,
-                        sub: fresh > 0 ? 'النهاردة · مستنية تأكيدك' : 'النهاردة · مفيش جديد',
+                        // الرقم ده كل الطلبات المستنية، مش طلبات النهاردة،
+                        // فالنص مابيقولش «النهاردة» عشان مايكدبش على التاجر.
+                        sub: fresh > 0 ? 'مستنية تأكيدك' : 'مفيش جديد',
                       ),
                     ),
                     SizedBox(
