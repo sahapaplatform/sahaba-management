@@ -54,33 +54,89 @@ class _LoginFormState extends State<_LoginForm> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(child: Image.asset('assets/images/logo.png', height: 74)),
+                        Center(
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            height: 74,
+                          ),
+                        ),
                         const SizedBox(height: 18),
-                        const Text('لوحة التاجر',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 22, fontWeight: FontWeight.w800, color: kInk)),
+                        const Text(
+                          'لوحة التاجر',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: kInk,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        const Text('ادخل كود المتجر عشان تشوف طلباتك ومنيوك وتقاريرك',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
+                        const Text(
+                          'ادخل كود المتجر عشان تشوف طلباتك ومنيوك وتقاريرك',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: kMuted,
+                            height: 1.6,
+                          ),
+                        ),
                         const SizedBox(height: 22),
+                        if (state.notice != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: kWarn.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: kWarn.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.info_outline,
+                                  size: 18,
+                                  color: kWarn,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    state.notice!,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: kInk,
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         TextField(
                           controller: _code,
                           obscureText: state.obscure,
                           textAlign: TextAlign.center,
                           textDirection: TextDirection.ltr,
-                          style: const TextStyle(fontSize: 17, letterSpacing: 2),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            letterSpacing: 2,
+                          ),
                           decoration: InputDecoration(
                             labelText: 'كود المتجر',
                             hintText: '••••••••••••',
                             errorText: state.error,
                             suffixIcon: IconButton(
                               icon: Icon(
-                                  state.obscure
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 20),
+                                state.obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 20,
+                              ),
                               onPressed: cubit.toggleObscure,
                             ),
                           ),
@@ -89,19 +145,25 @@ class _LoginFormState extends State<_LoginForm> {
                         ),
                         const SizedBox(height: 16),
                         FilledButton(
-                          onPressed: state.busy ? null : () => cubit.submit(_code.text),
+                          onPressed: state.busy
+                              ? null
+                              : () => cubit.submit(_code.text),
                           child: state.busy
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2))
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
                               : const Text('دخول'),
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                            'كود لوحة التاجر منفصل عن كود تطبيق الاستقبال. لو مش معاك، كلّم الدعم.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 11.5, color: kMuted)),
+                          'كود لوحة التاجر منفصل عن كود تطبيق الاستقبال. لو مش معاك، كلّم الدعم.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 11.5, color: kMuted),
+                        ),
                       ],
                     ),
                   ),

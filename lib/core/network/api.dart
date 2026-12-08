@@ -41,12 +41,19 @@ class Api {
 
   static Uri _u(String path, [Map<String, String>? query, String? root]) {
     final base = Uri.parse('${root ?? Config.apiBase}/$path');
-    return base.replace(queryParameters: {
-      ...base.queryParameters,
-      ...?query,
-      'forceFunctionRegion': Config.functionRegion,
-    });
+    return base.replace(
+      queryParameters: {
+        ...base.queryParameters,
+        ...?query,
+        'forceFunctionRegion': Config.functionRegion,
+      },
+    );
   }
+
+  /// كود الخطأ اللي رجع من `merchant/refresh` آخر مرة فشل فيها. شاشة الدخول
+  /// بتفرّق بيه بين جلسة انتهت عادي وكود متجر اتغيّر (`MERCHANT_CODE_ROTATED`)،
+  /// وبيتمسح أول ما التجديد ينجح.
+  static String? refreshErrorCode;
 
   static Future<bool>? _refreshing;
 
@@ -58,13 +65,22 @@ class Api {
     final t = token;
     if (t == null) return false;
     try {
-      final r = await _c.post(_u('refresh', null, Config.merchantBase),
-          headers: {'authorization': 'Bearer $t'})
+      final r = await _c
+          .post(
+            _u('refresh', null, Config.merchantBase),
+            headers: {'authorization': 'Bearer $t'},
+          )
           .timeout(const Duration(seconds: 20));
-      if (r.statusCode != 200) return false;
+      if (r.statusCode != 200) {
+        final j = _decode(r);
+        final c = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';
+        refreshErrorCode = c.isEmpty ? null : c;
+        return false;
+      }
       final j = jsonDecode(r.body);
       if (j is! Map || j['token'] is! String) return false;
       token = j['token'] as String;
+      refreshErrorCode = null;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(Config.tokenKey, token!);
       return true;
@@ -76,9 +92,11 @@ class Api {
   /// تفعيل المتجر بكود الاستقبال — بيرجّع التوكن وبيانات المتجر.
   static Future<Map<String, dynamic>> activate(String code) async {
     final r = await _c
-        .post(_u('activate', null, Config.merchantBase),
-            headers: {'content-type': 'application/json'},
-            body: jsonEncode({'code': code.trim()}))
+        .post(
+          _u('activate', null, Config.merchantBase),
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode({'code': code.trim()}),
+        )
         .timeout(const Duration(seconds: 25));
     final j = _decode(r);
     if (r.statusCode >= 400) {
@@ -96,37 +114,43 @@ class Api {
     }
   }
 
-  static Future<dynamic> call(String method, String path,
-      {Object? body,
-      Map<String, String>? query,
-      bool auth = true,
-      bool retried = false,
-      String? base,
-      Duration timeout = const Duration(seconds: 30)}) async {
+  static Future<dynamic> call(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    bool auth = true,
+    bool retried = false,
+    String? base,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
     final uri = _u(path, query, base);
     final headers = <String, String>{'content-type': 'application/json'};
     if (auth && token != null) headers['authorization'] = 'Bearer $token';
     final b = body == null ? null : jsonEncode(body);
 
     Future<http.Response> send() => switch (method) {
-          'GET' => _c.get(uri, headers: headers),
-          'POST' => _c.post(uri, headers: headers, body: b),
-          'PUT' => _c.put(uri, headers: headers, body: b),
-          'PATCH' => _c.patch(uri, headers: headers, body: b),
-          'DELETE' => _c.delete(uri, headers: headers, body: b),
-          _ => throw ArgumentError(method),
-        };
+      'GET' => _c.get(uri, headers: headers),
+      'POST' => _c.post(uri, headers: headers, body: b),
+      'PUT' => _c.put(uri, headers: headers, body: b),
+      'PATCH' => _c.patch(uri, headers: headers, body: b),
+      'DELETE' => _c.delete(uri, headers: headers, body: b),
+      _ => throw ArgumentError(method),
+    };
 
     final r = await send().timeout(timeout);
     final j = _decode(r);
     if (r.statusCode == 401 && auth && !retried && await _refresh()) {
-      return call(method, path,
-          body: body,
-          query: query,
-          auth: auth,
-          retried: true,
-          base: base,
-          timeout: timeout);
+      return call(
+        method,
+        path,
+        body: body,
+        query: query,
+        auth: auth,
+        retried: true,
+        base: base,
+        timeout: timeout,
+      );
     }
     if (r.statusCode >= 400) {
       final code = j is Map ? '${j['error'] ?? j['code'] ?? ''}' : '';

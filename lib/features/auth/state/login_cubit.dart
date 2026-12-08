@@ -5,7 +5,9 @@ import 'login_state.dart';
 
 /// الدخول بكود المتجر: النداء والخطأ والحالة، والشاشة بتعرض بس.
 class LoginCubit extends Cubit<LoginState> {
-  LoginCubit(this._repo) : super(const LoginState());
+  /// الجلسة ممكن تكون وقعت قبل ما الشاشة تفتح (كود اتغيّر / توكن قديم)،
+  /// فالرسالة بتتقرا من `Session` مرة واحدة وبتظهر فوق الحقل.
+  LoginCubit(this._repo) : super(LoginState(notice: _repo.session.notice));
 
   final AppRepo _repo;
 
@@ -39,14 +41,16 @@ class LoginCubit extends Cubit<LoginState> {
       _fail(shortCodeText);
       return false;
     }
-    emit(state.copyWith(busy: true, clearError: true));
+    emit(state.copyWith(busy: true, clearError: true, clearNotice: true));
     final ok = await _repo.login(trimmed);
     if (isClosed) return ok;
-    emit(LoginState(
-      busy: false,
-      error: ok ? null : (_repo.session.error ?? unknownErrorText),
-      obscure: state.obscure,
-    ));
+    emit(
+      LoginState(
+        busy: false,
+        error: ok ? null : (_repo.session.error ?? unknownErrorText),
+        obscure: state.obscure,
+      ),
+    );
     return ok;
   }
 

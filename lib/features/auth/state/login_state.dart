@@ -6,15 +6,31 @@ class LoginState extends Equatable {
   final String? error;
   final bool obscure;
 
-  const LoginState({this.busy = false, this.error, this.obscure = true});
+  /// رسالة الجلسة اللي جاية من برة الشاشة (كود الدخول اتغيّر / الجلسة انتهت)،
+  /// مش خطأ كتابة في الحقل.
+  final String? notice;
 
-  LoginState copyWith({bool? busy, String? error, bool clearError = false, bool? obscure}) =>
-      LoginState(
-        busy: busy ?? this.busy,
-        error: clearError ? null : (error ?? this.error),
-        obscure: obscure ?? this.obscure,
-      );
+  const LoginState({
+    this.busy = false,
+    this.error,
+    this.obscure = true,
+    this.notice,
+  });
+
+  LoginState copyWith({
+    bool? busy,
+    String? error,
+    bool clearError = false,
+    bool? obscure,
+    String? notice,
+    bool clearNotice = false,
+  }) => LoginState(
+    busy: busy ?? this.busy,
+    error: clearError ? null : (error ?? this.error),
+    obscure: obscure ?? this.obscure,
+    notice: clearNotice ? null : (notice ?? this.notice),
+  );
 
   @override
-  List<Object?> get props => [busy, error, obscure];
+  List<Object?> get props => [busy, error, obscure, notice];
 }
