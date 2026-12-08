@@ -18,6 +18,10 @@ class Session extends ChangeNotifier {
   bool busy = false;
   String? error;
 
+  /// رسالة بتفضل لشاشة الدخول بعد ما الجلسة تقع (كود اتغيّر / توكن قديم).
+  /// مش `error` بتاع محاولة الدخول — دي بتتقرا مرة واحدة في `LoginCubit`.
+  String? notice;
+
   bool get signedIn => store != null;
 
   /// بنقرا التوكن والمتجر من تخزين المتصفح قبل أول رسمة.
@@ -71,6 +75,7 @@ class Session extends ChangeNotifier {
     if (busy) return false;
     busy = true;
     error = null;
+    notice = null;
     notifyListeners();
     try {
       final j = await Api.activate(code);
@@ -99,6 +104,7 @@ class Session extends ChangeNotifier {
   Future<void> logout() async {
     Api.token = null;
     store = null;
+    notice = null;
     StoreRepo.i.reset();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(Config.tokenKey);
@@ -106,10 +112,20 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// الجلسة بقت مش صالحة (401 من غير ما التوكن يتجدد): بنرجع لشاشة الدخول.
-  Future<void> expire() async {
+  /// الجلسة بقت مش صالحة (401 من غير ما التوكن يتجدد): بنرجع لشاشة الدخول
+  /// **بسببها** — «انتهت الجلسة» أو «كود الدخول اتغيّر» لو السيرفر رفض التجديد
+  /// بكود `MERCHANT_CODE_ROTATED`. الرجوع الصامت كان بيخلي التاجر فاكر إن
+  /// اللوحة بايظة (شكوى ٢٠٢٦-١٢-٠٧).
+  Future<void> expire({String? code, String? message}) async {
     if (store == null) return;
-    error = 'انتهت الجلسة، ادخل الكود تانى';
+    final reason = code ?? Api.refreshErrorCode ?? Api.lastAuthError?.code;
+    final text = message ?? Api.refreshErrorText ?? Api.lastAuthError?.message;
+    Api.refreshErrorCode = null;
+    Api.refreshErrorText = null;
+    Api.lastAuthError = null;
+    error = null;
     await logout();
+    notice = sessionNoticeText(reason, text);
+    notifyListeners();
   }
 }
