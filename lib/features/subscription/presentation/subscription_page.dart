@@ -241,7 +241,10 @@ class _SubscriptionView extends StatelessWidget {
     return SectionCard(
       title: 'الحسابات',
       icon: Icons.receipt_long_outlined,
-      tip: 'الأرقام دى من دفتر سحابة: موجب = مستحق عليك، سالب = ليك عند سحابة.',
+      // السطر الكبير بيقرا net_after_payments (صافي بعد الدفعات)، وأرقام الدفتر
+      // تحته بتقرا القيود. الاتنين بإشارتين متعاكستين، فالتلميح بيقول
+      // كل واحد فيهم معناه إيه بدل ما يخلطهم في قاعدة واحدة.
+      tip: 'السطر الكبير = صافي الحساب بعد كل الدفعات المسجّلة: موجب = سحابة مدينة لك، سالب = عليك لسحابة. الأرقام اللي تحته من دفتر الشهر: موجب = عليك، سالب = ليك عند سحابة.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -262,7 +265,7 @@ class _SubscriptionView extends StatelessWidget {
                         fontSize: 23, fontWeight: FontWeight.w800, color: heroColor(hero))),
               const Padding(
                 padding: EdgeInsets.only(top: 2),
-                child: Text('بعد خصم الدفعات المسجّلة',
+                child: Text('صافي كل الحركات والدفعات — مش إجمالي فاتورة الشهر',
                     style: TextStyle(fontSize: 11.5, color: kMuted)),
               ),
             ]),
