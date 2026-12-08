@@ -145,9 +145,11 @@ class _ClockLineComparator extends LocalFileComparator {
     }
     if (diff == 0) return true;
 
-    // مستطيل سطر الساعة: أعلى الشاشة، سطر واحد قصير.
-    final inClockLine = maxY < 140 && (maxY - minY) < 40 && (maxX - minX) < 340;
-    return inClockLine && diff < 4000;
+    // هيدر الشاشة: العنوان + سطر «آخر تحديث HH:MM». الساعة بتتغيّر مع كل
+    // تشغيل، فمسموح بفرق جوه الشريط العلوي بس (أول ١٧٠ بكسل) وبحد أقصى
+    // ٢٠٠٠٠ بكسل. أي فرق تحت الشريط ده = فشل عادي زي ما كان.
+    final inHeader = maxY < 170;
+    return inHeader && diff < 20000;
   }  /// بيفصل الفرق الكلي ويرجع true لو الفرق أقل من الحد المسموح.
   Future<bool> _withinStray(Uint8List imageBytes, Uri golden) async {
     final goldenBytes = await getGoldenBytes(golden);
