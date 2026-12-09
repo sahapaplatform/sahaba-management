@@ -20,10 +20,23 @@ void main() {
   });
 
   test('المسار المجهول بيروح نظرة عامة، مش آخر تاب', () {
-    expect(initialScreenIndex(urlPath: 'finance', storedPath: 'orders'), 0);
-    expect(initialScreenIndex(urlPath: 'settings', storedPath: 'reports'), 0);
-    expect(initialScreenIndex(urlPath: 'ads-prices', storedPath: 'store'), 0);
+    expect(initialScreenIndex(urlPath: 'whatever', storedPath: 'orders'), 0);
+    expect(initialScreenIndex(urlPath: 'ads-price', storedPath: 'reports'), 0);
+    expect(initialScreenIndex(urlPath: 'settings-old', storedPath: 'store'), 0);
     expect(appRoutes[0].path, 'overview');
+  });
+
+  test('المسارات القديمة بتروح شاشتها هي، مش نظرة عامة', () {
+    expect(initialScreenIndex(urlPath: 'finance', storedPath: 'orders'), routeIndex('reports'));
+    expect(initialScreenIndex(urlPath: 'settings', storedPath: 'orders'), routeIndex('store'));
+    expect(initialScreenIndex(urlPath: 'ads-prices', storedPath: 'orders'), routeIndex('ads'));
+    // كل اسم قديم لازم يشاور على مسار موجود فعلًا، وميكونش هو نفسه مسار حقيقي
+    for (final entry in routeAliases.entries) {
+      expect(appRoutes.any((r) => r.path == entry.value), isTrue,
+          reason: '/${entry.key} بيشاور على /${entry.value} اللى مش في appRoutes');
+      expect(appRoutes.any((r) => r.path == entry.key), isFalse,
+          reason: '/${entry.key} بقى مسار حقيقي — شيله من routeAliases');
+    }
   });
 
   test('مفيش مسار في العنوان: آخر تاب محفوظ، وإلا نظرة عامة', () {
