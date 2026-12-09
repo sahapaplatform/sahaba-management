@@ -44,13 +44,21 @@ Map<String, dynamic> get _report => {
       'by_hour': <Map<String, dynamic>>[],
     };
 
-void _start({List<Map<String, dynamic>> orders = const [], Map<String, dynamic>? report}) {
+void _start({List<Map<String, dynamic>> orders = const [], Map<String, dynamic>? report,
+      Map<String, dynamic>? todayReport}) {
   Api.token = 'test-token';
   MerchantApi.available = true;
   StoreRepo.i.reset();
   Api.client = MockClient((req) async {
     final p = req.url.path;
-    if (p.endsWith('/reports')) return _json(report ?? _report);
+    if (p.endsWith('/reports')) {
+      // النظرة العامة بتنادي ?range=today: لازم تاخد رد «النهاردة» مش رد الأسبوع،
+      // وإلا بتعرض أرقام التقرير الأسبوعي جنب طلبات النهاردة.
+      if (req.url.queryParameters['range'] == 'today' && todayReport != null) {
+        return _json(todayReport);
+      }
+      return _json(report ?? _report);
+    }
     if (p.endsWith('/orders')) return _json({'orders': orders});
     if (p.endsWith('/account')) {
       return _json({
@@ -128,7 +136,13 @@ void main() {
       _order(94.95, 'delivered', n: 1),
       _order(94.96, 'delivered', n: 2),
       _order(100, 'cancelled', n: 3),
-    ]);
+    ], todayReport: {
+      'range': 'today',
+      'orders': 2,
+      'cancelled': 1,
+      'sales': 189.91,
+      'avg': 94.96,
+    });
     await _pump(t, const OverviewPage());
 
     expect(find.text('متوسط الفاتورة'), findsOneWidget);
