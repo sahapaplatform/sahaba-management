@@ -224,6 +224,10 @@ class _TopItems extends StatelessWidget {
         for (final raw in items) Builder(builder: (context) {
           final e = raw as Map;
           final qty = num.tryParse('${e['qty'] ?? 0}') ?? 0;
+          // 2026-12-09: sales = إجمالي مبيعات الصنف مش سعر الوحدة. عرض «الكمية × الإجمالي»
+          // كان بيوحي بسعر وحدة غلط (7 × 140 بدل 7 × 20)، فبنقسم على الكمية.
+          final sales = num.tryParse('${e['sales'] ?? 0}') ?? 0;
+          final unit = qty > 0 ? sales / qty : sales;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
@@ -235,7 +239,7 @@ class _TopItems extends StatelessWidget {
                         style: const TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w600, color: kInk)),
                   ),
-                  Text('${intNum(qty)} × • ${money(num.tryParse('${e['sales'] ?? 0}'))}',
+                  Text('${intNum(qty)} × ${money(unit)}',
                       style: const TextStyle(fontSize: 12, color: kMuted)),
                 ]),
                 const SizedBox(height: 4),
