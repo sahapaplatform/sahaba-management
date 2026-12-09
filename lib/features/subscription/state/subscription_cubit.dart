@@ -17,6 +17,7 @@ class SubscriptionCubit extends Cubit<SubscriptionUiState> {
           invoiceMonths: _repo.invoiceMonths,
           invoiceEntries: _repo.invoiceEntries,
           invoicesError: _repo.invoicesError,
+          billingDetail: _repo.billingDetail,
         )) {
     _repo.addListener(_sync);
   }
@@ -47,6 +48,7 @@ class SubscriptionCubit extends Cubit<SubscriptionUiState> {
       invoiceMonths: _repo.invoiceMonths,
       invoiceEntries: _repo.invoiceEntries,
       invoicesError: _repo.invoicesError,
+      billingDetail: _repo.billingDetail,
       loading: _repo.loading,
       error: _repo.error,
     ));

@@ -11,6 +11,8 @@ class SubscriptionRepo {
 
   Map<String, dynamic>? get subscription => _store.subscription;
   Map<String, dynamic>? get billing => _store.billing;
+  /// تفصيل حساب التاجر مع المنصة من `merchant/billing` (الشهر الحالي).
+  Map<String, dynamic>? get billingDetail => _store.billingDetail;
   List<Map<String, dynamic>> get payments => _store.payments;
   bool get paymentsLoading => _store.paymentsLoading;
   bool get paymentsError => _store.paymentsError;

@@ -120,8 +120,10 @@ void main() {
     // إجمالي ديسمبر 135 عليك، ونوفمبر 250 عليك.
     expect(find.textContaining('135'), findsWidgets);
     expect(find.textContaining('250'), findsWidgets);
-    // أحدث شهر مفتوح افتراضيًا: حركاته ظاهرة.
-    expect(find.textContaining('عمولة'), findsOneWidget);
+    // أحدث شهر مفتوح افتراضيًا: حركاته ظاهرة. المطابقة على «· عمولة ·»
+    // (السطر كله: تاريخ · نوع · أوردر) عشان «نسبة العمولة» في كارت الباقة
+    // ما تتخلطش بالحركة.
+    expect(find.textContaining('· عمولة ·'), findsOneWidget);
     expect(find.textContaining('#326'), findsWidgets);
   });
 

@@ -194,6 +194,20 @@ class _SubscriptionView extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 10),
+                          // 2026-12-09 (طلب أحمد): الباقة بتظهر بنسبتها ورسمها الثابت، مش الاسم بس.
+                          // الرقمين من نفس بلوك subscription اللي السيرفر بيرجّعه — مفيش حساب هنا.
+                          _kv(
+                            'نسبة العمولة',
+                            s['commission_percent'] == null
+                                ? 'مش متاح'
+                                : '${_pct(s['commission_percent'])}%',
+                          ),
+                          _kv(
+                            'رسم ثابت لكل أوردر',
+                            s['fixed_fee_per_order'] == null
+                                ? 'مش متاح'
+                                : money(num.tryParse('${s['fixed_fee_per_order']}')),
+                          ),
                           _kv('بداية الاشتراك', dateOf('${s['starts_at']}')),
                           _kv('تاريخ الانتهاء', dateOf('${s['ends_at']}')),
                           _kv('مدة الاشتراك', st.durationLabel),
@@ -225,6 +239,10 @@ class _SubscriptionView extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               if (b != null) _billingCard(context, state, b, s),
+              if (state.billingDetail?['order_charges'] != null) ...[
+                const SizedBox(height: 12),
+                _platformAccountCard(state),
+              ],
               if (state.invoicesError ||
                   state.invoiceMonths.isNotEmpty ||
                   state.invoiceEntries.isNotEmpty) ...[
@@ -536,6 +554,127 @@ class _SubscriptionView extends StatelessWidget {
   /// صف دفعة: سطر أول (التاريخ · الاتجاه · الطريقة) وسطر تاني للمرجع،
   /// والمبلغ في عمود ثابت. **المرجع مش بيتقص أبدًا** — ده اللي بيتطابق
   /// مع كشف البنك، فبيلف لسطر جديد لو طال. المبلغ بييجي نص عشري ("250.50").
+  static String _pct(dynamic v) {
+    final d = v is num ? v.toDouble() : double.tryParse('$v');
+    if (d == null) return '—';
+    return d == d.roundToDouble()
+        ? d.toStringAsFixed(0)
+        : d.toStringAsFixed(2);
+  }
+
+  /// حساب التاجر مع المنصة (طلب أحمد ٩ ديسمبر ٢٠٢٦):
+  /// العمولة ورسوم البوابة وعدد الأوردرات المدفوعة إلكتروني، ومصروف الإعلانات
+  /// للشهر، وقايمة الأوردرات اللي عليها عمولة أو رسوم بوابة.
+  /// كل رقم هنا جاي من `merchant/billing` (billing_summary_v2 + ad_ledger) زي ما
+  /// هو — الشاشة مش بتجمع ولا بتطرح حاجة.
+  Widget _platformAccountCard(SubscriptionUiState state) {
+    final d = state.billingDetail;
+    if (d == null) return const SizedBox.shrink();
+    num n(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+    final monthKey = '${d['month'] ?? ''}'.split('T').first;
+    final commission = n(d['commission_total']);
+    final fixedFee = n(d['fixed_fee_total']);
+    final gateway = n(d['gateway_total']);
+    final electronic = n(d['electronic_orders']);
+    final ads = n(d['ads_spent_month']);
+    final charges = (d['order_charges'] as List?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+
+    Widget cell(String t, int flex,
+            {bool head = false, bool end = false, Color? color}) =>
+        Expanded(
+          flex: flex,
+          child: Text(
+            t,
+            textAlign: end ? TextAlign.end : TextAlign.start,
+            style: TextStyle(
+              fontSize: head ? 11.5 : 12.5,
+              fontWeight: head ? FontWeight.w800 : FontWeight.w600,
+              color: color ?? (head ? kMuted : kInk),
+            ),
+          ),
+        );
+
+    return SectionCard(
+      title: 'حسابك مع سحابة',
+      icon: Icons.account_balance_wallet_outlined,
+      tip: 'أرقام الشهر من دفتر سحابة زي ما هي: العمولة ورسوم البوابة بتتخصم منك، ومصروف الإعلانات اللي اتحسب في الشهر. تحت كل أوردر اتكتب عليه عمولة أو رسوم بوابة.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (monthKey.length >= 7)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'شهر ${monthLabel(monthKey.substring(0, 7))}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: kInk,
+                ),
+              ),
+            ),
+          _kv('إجمالي عمولة الشهر', money(commission), strong: true),
+          if (fixedFee != 0) _kv('رسوم ثابتة على الأوردرات', money(fixedFee)),
+          _kv('رسوم البوابة (2.75% + 3 ج)', money(gateway)),
+          _kv(
+            'أوردرات مدفوعة إلكتروني',
+            electronic == 0 ? 'مفيش أوردر إلكتروني الشهر ده' : intNum(electronic),
+          ),
+          _kv('مصروف الإعلانات', money(ads)),
+          const Divider(height: 22),
+          const Text(
+            'أوردرات عليها عمولة أو رسوم بوابة',
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w800, color: kInk),
+          ),
+          const SizedBox(height: 8),
+          if (charges.isEmpty)
+            const Text(
+              'مفيش أوردرات عليها عمولة أو رسوم بوابة الشهر ده.',
+              style: TextStyle(fontSize: 12.5, color: kMuted),
+            )
+          else ...[
+            Row(
+              children: [
+                cell('أوردر', 3, head: true),
+                cell('عمولة', 3, head: true, end: true),
+                cell('رسوم بوابة', 3, head: true, end: true),
+                cell('الإجمالي', 3, head: true, end: true),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final c in charges)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    cell('#${c['order_number'] ?? '—'}', 3),
+                    cell(money(n(c['commission'])), 3, end: true),
+                    cell(money(n(c['gateway'])), 3, end: true),
+                    cell(money(n(c['total'])), 3,
+                        end: true,
+                        color: n(c['total']) > 0 ? kDanger : kInk),
+                  ],
+                ),
+              ),
+            if (charges.length >= 100)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'معروض آخر 100 أوردر — الباقي في قسم الفواتير تحت.',
+                  style: TextStyle(fontSize: 11.5, color: kMuted),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _paymentRow(Map<String, dynamic> p) {
     final amount = num.tryParse('${p['amount'] ?? ''}') ?? 0;
     final dirLabel = '${p['direction']}' == 'sahaba_to_merchant'

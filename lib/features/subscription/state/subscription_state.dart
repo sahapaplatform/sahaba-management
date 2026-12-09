@@ -12,6 +12,9 @@ class SubscriptionUiState extends Equatable {
   final List<Map<String, dynamic>> invoiceMonths;
   final List<Map<String, dynamic>> invoiceEntries;
   final bool invoicesError;
+  /// تفصيل حساب التاجر مع المنصة (عمولة + رسوم بوابة + إعلانات + قيود كل أوردر)
+  /// من `merchant/billing`. مفيش أي رقم محسوب في الواجهة.
+  final Map<String, dynamic>? billingDetail;
   final bool loading;
   final bool error;
 
@@ -26,6 +29,7 @@ class SubscriptionUiState extends Equatable {
     this.invoiceMonths = const [],
     this.invoiceEntries = const [],
     this.invoicesError = false,
+    this.billingDetail,
     this.loading = false,
     this.error = false,
   });
@@ -42,6 +46,7 @@ class SubscriptionUiState extends Equatable {
         invoiceMonths,
         invoiceEntries,
         invoicesError,
+        billingDetail,
         loading,
         error,
       ];
