@@ -566,7 +566,9 @@ class _SubscriptionView extends StatelessWidget {
               ),
             ),
           _kv('إجمالي عمولة الشهر', money(commission), strong: true),
-          if (fixedFee != 0) _kv('رسوم ثابتة على الأوردرات', money(fixedFee)),
+          // طلب أحمد ٩ ديسمبر ٢٠٢٦: السطر بيظهر دايمًا حتى لو صفر — التاجر
+          // لازم يشوف إن مفيش رسم ثابت، مش إن السطر ناقص.
+          _kv('رسوم ثابتة على الأوردرات', money(fixedFee)),
           _kv('رسوم البوابة (2.75% + 3 ج)', money(gateway)),
           _kv(
             'أوردرات مدفوعة إلكتروني',
