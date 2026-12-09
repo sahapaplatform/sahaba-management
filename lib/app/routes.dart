@@ -52,14 +52,26 @@ int routeIndex(String? path) {
   return k < 0 ? 0 : k;
 }
 
+/// أسماء مسارات قديمة أو مختصرة لسه بتوصل في لينكات محفوظة عند التجار أو في
+/// إشعارات قديمة. من غير الخريطة دي بتروح «نظرة عامة» في صمت، والتاجر يفتكر
+/// إن اللينك بايظ. كل مفتاح بيشاور على مسار حقيقي في [appRoutes].
+const Map<String, String> routeAliases = {
+  'finance': 'reports',
+  'settings': 'store',
+  'ads-prices': 'ads',
+};
+
 /// الشاشة اللي اللوحة تفتح عليها أول تحميل.
 ///
 /// المسار اللي في العنوان بيفوز دايمًا:
 /// - مسار معروف (`/reports`) → تابته، حتى لو فيه تاب محفوظ من قبل.
-/// - مسار مجهول (`/finance`) → «نظرة عامة»، مش آخر تاب اتفتح.
+/// - مسار من [routeAliases] (`/finance`) → تاب الشاشة اللي بيشاور عليها.
+/// - مسار مجهول (`/whatever`) → «نظرة عامة»، مش آخر تاب اتفتح.
 /// - مفيش مسار خالص (فتح الدومين لوحده) → آخر تاب محفوظ في نفس التاب، وإلا
 ///   الأولى. ده الحالة الوحيدة اللي التاب المحفوظ بيستخدم فيها.
 int initialScreenIndex({required String? urlPath, required String? storedPath}) {
-  if (urlPath != null && urlPath.isNotEmpty) return routeIndex(urlPath);
+  if (urlPath != null && urlPath.isNotEmpty) {
+    return routeIndex(routeAliases[urlPath] ?? urlPath);
+  }
   return routeIndex(storedPath);
 }
