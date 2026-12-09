@@ -162,15 +162,16 @@ void main() {
     expect(find.text('مستحق'), findsOneWidget);
   });
 
-  testWidgets('الشهر المفتوح بيوريّ المسدد والباقي والترحيل', (t) async {
+  testWidgets('سطور المسدد/الباقي اتشالت من الفواتير (مفيش تكرار)', (t) async {
     _start(_billingStatuses());
     await _pump(t);
 
-    expect(find.text('المسدد من الشهر ده'), findsOneWidget);
-    expect(find.text('الباقي على الشهر ده'), findsOneWidget);
-    // money() بيشيل الأصفار الزايدة، فبنطابق على الرقم المجرد.
-    expect(find.textContaining('100'), findsWidgets);
-    expect(find.textContaining('35'), findsWidgets);
+    // 2026-12-09: تفصيل الشهر بقى في «حسابك مع سحابة»، وكارت الفواتير
+    // بيعرض إجمالي الشهر وحالته بس.
+    expect(find.text('المسدد من الشهر ده'), findsNothing);
+    expect(find.text('الباقي على الشهر ده'), findsNothing);
+    // إجمالي الشهر نفسه لسه ظاهر (135 ج.م في بيانات التست).
+    expect(find.textContaining('135'), findsWidgets);
   });
 
   testWidgets('status مش معروف: مفيش شارة بدل التخمين', (t) async {
@@ -179,7 +180,7 @@ void main() {
 
     expect(find.text('مسدد جزئيًا'), findsNothing);
     expect(find.text('مستحق'), findsNothing);
-    expect(find.text('مفيش مستحق'), findsNothing);
+    expect(find.text('متصفي'), findsNothing);
     expect(find.text('الفواتير'), findsOneWidget);
   });
 
@@ -187,7 +188,7 @@ void main() {
     _start(_billingClear());
     await _pump(t);
 
-    expect(find.text('مفيش مستحق'), findsOneWidget);
+    expect(find.text('متصفي'), findsOneWidget);
     expect(find.text('الباقي على الشهر ده'), findsNothing);
     expect(find.text('المسدد من الشهر ده'), findsNothing);
     expect(find.textContaining('90.98'), findsWidgets);

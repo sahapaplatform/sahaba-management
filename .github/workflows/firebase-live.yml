@@ -32,14 +32,22 @@ jobs:
           flutter-version: '3.50.1'
           cache: true
       - run: flutter pub get
+      # اللايف بيتبني على الإنتاج بالظبط زي الأول (من غير أي dart-define)،
+      # وشينل الـpreview بس بياخد عنوان الستيدج تلقائيًا من غير أي إدخال يدوي.
       - name: Build
         env:
+          CHANNEL: ${{ inputs.channel || (github.ref == 'refs/heads/main' && 'live' || 'preview-verify') }}
+          STAGING: https://pwwixjkpgworyhprkakh.supabase.co
           SUPA_IN: ${{ inputs.supabase_url }}
         run: |
-          if [ -n "$SUPA_IN" ]; then
-            flutter build web --release --no-web-resources-cdn --dart-define=SUPABASE_URL="$SUPA_IN" -o dist
+          if [ "$CHANNEL" = "live" ]; then
+            if [ -n "$SUPA_IN" ]; then
+              flutter build web --release --no-web-resources-cdn --dart-define=SUPABASE_URL="$SUPA_IN" -o dist
+            else
+              flutter build web --release --no-web-resources-cdn -o dist
+            fi
           else
-            flutter build web --release --no-web-resources-cdn -o dist
+            flutter build web --release --no-web-resources-cdn --dart-define=SUPABASE_URL="${SUPA_IN:-$STAGING}" -o dist
           fi
       - name: Deploy credentials
         env:
@@ -53,7 +61,7 @@ jobs:
       - name: Deploy
         env:
           PROJECT: sahaba-cloud
-          CHANNEL: ${{ inputs.channel || 'live' }}
+          CHANNEL: ${{ inputs.channel || (github.ref == 'refs/heads/main' && 'live' || 'preview-verify') }}
         run: |
           if [ "$CHANNEL" = "live" ]; then
             npx -y firebase-tools@latest deploy --only hosting --project "$PROJECT" --non-interactive

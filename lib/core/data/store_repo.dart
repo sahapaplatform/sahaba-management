@@ -50,6 +50,9 @@ class StoreRepo extends ChangeNotifier {
   List<Map<String, dynamic>> invoiceEntries = [];
   bool invoicesLoading = false;
   bool invoicesError = false;
+  // 2026-12-09: تفصيل حساب التاجر مع المنصة من `merchant/billing` (نفس دالة
+  // billing_summary_v2 + مصروف الإعلانات + تجميع قيود كل أوردر). كل الأرقام من السيرفر.
+  Map<String, dynamic>? billingDetail;
 
   // ---------- التقارير ----------
   Map<String, dynamic>? report;
@@ -71,6 +74,7 @@ class StoreRepo extends ChangeNotifier {
     paymentsHasMore = false;
     invoiceMonths = [];
     invoiceEntries = [];
+    billingDetail = null;
     report = null;
     hasOlder = false;
     _oldest = null;
@@ -343,11 +347,16 @@ class StoreRepo extends ChangeNotifier {
       };
     } catch (_) {}
     await loadPayments();
-    // الفواتير: نفس نداء `app/billing` اللى تطبيق الاستقبال بيقرا منه
-    // (months + entries). قراءة بس، ومفيش جدول ولا راوت جديد.
+    // الفواتير وحساب التاجر مع المنصة: `merchant/billing` (دالة التاجر، توكن typ=merchant)
+    // بيرجع نفس شكل billing_summary_v2 (months + entries) وزيادة تفصيل الشهر:
+    // إجمالي العمولة ورسوم البوابة، عدد الأوردرات المدفوعة إلكتروني، مصروف الإعلانات،
+    // وتجميع قيود كل أوردر. كل الأرقام من القاعدة — مفيش حساب في التطبيق.
+    // (قبل 2026-12-09 كان النداء `app/billing` وهو بيقبل توكن typ=app بس، فكان بيرد 401
+    //  وقسم الفواتير كان دايماً بيقول «مقدرناش نجيب حركات الحساب».)
     invoicesLoading = true;
     try {
-      final j = await Api.call('GET', 'app/billing') as Map;
+      final j = await MerchantApi.get('billing') as Map;
+      billingDetail = Map<String, dynamic>.from(j);
       invoiceMonths = (j['months'] as List?)
               ?.whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
@@ -360,11 +369,10 @@ class StoreRepo extends ChangeNotifier {
           [];
       invoicesError = false;
     } catch (e) {
-      // `app/billing` نداء تطبيق الاستقبال: السيرفر بيقبل عليه توكن typ=app بس،
-      // وتوكن لوحة التاجر typ=merchant، فبيرد 401 UNAUTHENTICATED. الـ401 هنا
-      // معناه «النداء ده مش مسموح بالتوكن ده»، مش «الجلسة انتهت» — لو ندهنا
-      // _fail كانت اللوحة بتخرج لشاشة الدخول بعد كل دخول ناجح.
-      if (!(e is ApiError && e.isAuth)) _fail(e);
+      billingDetail = null;
+      invoiceMonths = [];
+      invoiceEntries = [];
+      // مفيش _fail هنا: فشل نداء الفواتير مش جلسة بايظة، والكارت بيقول الجملة الواضحة.
       invoicesError = true;
     }
     invoicesLoading = false;

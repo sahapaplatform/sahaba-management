@@ -83,6 +83,9 @@ class FakeServer {
           'monthly_order_cap': 500,
           'orders_used': 42,
           'cap_reached': false,
+          // 2026-12-09: نسبة العمولة والرسم الثابت لكل أوردر في كارت الباقة.
+          'commission_percent': 3,
+          'fixed_fee_per_order': 2.5,
         },
         // 120 رسوم سحابة − 210.98 خصم ممول = −90.98 = month_total.
         'month_totals': {
@@ -101,6 +104,23 @@ class FakeServer {
 
   /// نداء `app/billing`: إجمالي كل شهر + حركاته (نفس شكل تطبيق الاستقبال).
   Map<String, dynamic> get billing => {
+        // 2026-12-09: نفس شكل `merchant/billing` — months + entries زي الأول،
+        // وزيادة تفصيل حساب التاجر مع المنصة اللي القسم الجديد بيقرا منه.
+        'month': '2026-12-01',
+        'entries_total': 2,
+        'entries_offset': 0,
+        'entries_limit': 100,
+        'delivered_orders': 42,
+        'commission_total': 60.0,
+        'fixed_fee_total': 5.0,
+        'gateway_total': 15.0,
+        'electronic_orders': 3,
+        'ads_spent_month': 80.0,
+        'ads_charge_days': 4,
+        'order_charges': [
+          {'order_number': 326, 'commission': 45.0, 'gateway': 15.0, 'total': 60.0},
+          {'order_number': 331, 'commission': 15.0, 'gateway': 0, 'total': 15.0},
+        ],
         'balance': -90.98,
         'month_total': -90.98,
         'months': [
