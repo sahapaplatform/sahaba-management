@@ -724,13 +724,20 @@ class _SubscriptionView extends StatelessWidget {
             )
           else
             for (final m in months)
-              Padding(
+              Builder(builder: (_) {
+                // السيرفر بيرجّع الشهر كامل «2026-12-01»، وmonthLabel بيقرا
+                // «YYYY-MM». من غير القص ده الشهر كان بيطلع «2026-12-01» خام
+                // على شاشة التاجر (باج اتشاف على اللايف ٩ ديسمبر).
+                final raw = '${m['month'] ?? ''}'.split('T').first;
+                final key = raw.length >= 7 ? raw.substring(0, 7) : raw;
+                final total = n(m['total']);
+                return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        monthLabel('${m['month'] ?? ''}'.split('T').first),
+                        monthLabel(key),
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -746,17 +753,22 @@ class _SubscriptionView extends StatelessWidget {
                           style: const TextStyle(fontSize: 11.5, color: kMuted),
                         ),
                       ),
+                    // الاتجاه بكلمة مش بإشارة: سالب = ليك، موجب = عليك
+                    // (نفس قاعدة كارت الحسابات).
                     Text(
-                      money(n(m['total'])),
-                      style: const TextStyle(
+                      total == 0
+                          ? money(0)
+                          : '${money(total.abs())} · ${total < 0 ? 'ليك' : 'عليك'}',
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: kInk,
+                        color: total < 0 ? kBrand : kInk,
                       ),
                     ),
                   ],
                 ),
-              ),
+                );
+              }),
         ],
       ),
     );
