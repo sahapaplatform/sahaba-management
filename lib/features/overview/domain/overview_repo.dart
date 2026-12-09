@@ -15,9 +15,13 @@ class OverviewRepo {
   bool get accountsLoading => _store.accountsLoading;
   bool get accountsError => _store.accountsError;
 
+  /// رد السيرفر لـmerchant/reports (المصدر الصح لأرقام النهاردة).
+  Map<String, dynamic>? get report => _store.report;
+
   void addListener(VoidCallback listener) => _store.addListener(listener);
   void removeListener(VoidCallback listener) => _store.removeListener(listener);
 
   Future<void> loadOrders() => _store.loadOrders();
   Future<void> loadAccounts() => _store.loadAccounts();
+  Future<void> loadReport(String range) => _store.loadReport(range);
 }

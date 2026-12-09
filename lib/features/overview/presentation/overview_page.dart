@@ -38,7 +38,8 @@ class _OverviewView extends StatelessWidget {
         // المقام اللي متوسط الفاتورة بيتقسم عليه: الطلبات المكتملة بس
         // (الملغي مالوش مبيعات). بنكتبه على الكارت نفسه عشان الرقم ما يبانش
         // متناقض مع كارت التقارير اللي بفترة تانية.
-        final completed = today.where((o) => '${o['status']}' != 'cancelled').length;
+        final completed = state.reportOrders ??
+            today.where((o) => '${o['status']}' != 'cancelled').length;
 
         return ListView(
           padding: const EdgeInsets.all(18),

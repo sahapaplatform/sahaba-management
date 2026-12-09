@@ -7,6 +7,9 @@ class OverviewState extends Equatable {
   final num sales;
   final int fresh;
   final num average;
+
+  /// عدد الطلبات المكتملة من رد السيرفر (merchant/reports) — null لو الرد لسه مجاش.
+  final int? reportOrders;
   final Map<String, dynamic>? subscription;
   final bool loading;
   final bool error;
@@ -21,6 +24,7 @@ class OverviewState extends Equatable {
     this.sales = 0,
     this.fresh = 0,
     this.average = 0,
+    this.reportOrders,
     this.subscription,
     this.loading = false,
     this.error = false,
@@ -36,6 +40,7 @@ class OverviewState extends Equatable {
         sales,
         fresh,
         average,
+        reportOrders,
         subscription,
         loading,
         error,
