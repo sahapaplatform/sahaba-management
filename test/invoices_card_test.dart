@@ -10,8 +10,8 @@ import 'package:sahaba_merchant/core/network/api.dart';
 import 'package:sahaba_merchant/core/network/merchant_api.dart';
 import 'package:sahaba_merchant/features/subscription/presentation/subscription_page.dart';
 
-/// قسم «الفواتير»: صف لكل شهر بإجماليه، والشهر بيتفتح على حركاته.
-/// الداتا كلها من `app/billing` (نفس نداء تطبيق الاستقبال) — قراءة بس.
+/// قسم «الفواتير والدفعات»: صف لكل شهر بإجماليه وحالته، والدفعات المسجّلة.
+/// تفصيل العمولة ورسوم البوابة لكل أوردر في قسم «حسابك مع سحابة» — مش هنا.
 
 Map<String, dynamic> _account() => {
       'subscription': {
@@ -28,14 +28,17 @@ Map<String, dynamic> _account() => {
       'debt_over_limit': false,
       'grace_days_left': 0,
       'month_totals': {'commission': 60.0},
+      'payments_total': 100.0,
+      'carried_total': 0.0,
+      'net_after_payments': -250.5,
     };
 
 Map<String, dynamic> _billing({bool empty = false}) => empty
     ? {'months': [], 'entries': []}
     : {
         'months': [
-          {'month': '2026-12', 'total': 135.0},
-          {'month': '2026-11', 'total': 250.0},
+          {'month': '2026-12', 'total': 135.0, 'status': 'partial'},
+          {'month': '2026-11', 'total': 250.0, 'status': 'paid'},
         ],
         'entries': [
           {
@@ -44,19 +47,6 @@ Map<String, dynamic> _billing({bool empty = false}) => empty
             'amount': 120.0,
             'order_number': 326,
             'created_at': '2026-12-06T10:00:00Z',
-          },
-          {
-            'period_month': '2026-12-01',
-            'kind': 'payment_fee',
-            'amount': 15.0,
-            'order_number': 326,
-            'created_at': '2026-12-06T10:00:00Z',
-          },
-          {
-            'period_month': '2026-11-01',
-            'kind': 'settlement',
-            'amount': -250.0,
-            'created_at': '2026-11-28T10:00:00Z',
           },
         ],
       };
@@ -84,10 +74,14 @@ http.Client _client({bool emptyBilling = false}) => MockClient((req) async {
       return _json({'ok': true});
     });
 
-Future<void> _pump(WidgetTester t) async {
-  // شاشة واسعة وطويلة: قسم الفواتير تحت كارت الحسابات، ولو الشاشة قصيرة
-  // الـListView مابيبنيش الصفوف اللي تحت فالتست يبقى كذّاب.
-  t.view.physicalSize = const Size(1200, 2200);
+Future<void> _pump(WidgetTester t, {bool emptyBilling = false}) async {
+  Api.token = 'test-token';
+  MerchantApi.available = true;
+  StoreRepo.i.reset();
+  Api.client = _client(emptyBilling: emptyBilling);
+  // شاشة واسعة وطويلة: قسم الفواتير تحت، ولو الشاشة قصيرة الـListView
+  // مابيبنيش الصفوف اللي تحت فالتست يبقى كذّاب.
+  t.view.physicalSize = const Size(1200, 2600);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
@@ -95,57 +89,32 @@ Future<void> _pump(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
-void _start({bool emptyBilling = false}) {
-  Api.token = 'test-token';
-  MerchantApi.available = true;
-  StoreRepo.i.reset();
-  Api.client = _client(emptyBilling: emptyBilling);
-}
-
 void main() {
   setUpAll(() async => initializeDateFormatting('ar', null));
 
-  testWidgets('قسم الفواتير: صف لكل شهر بإجماليه، وأحدث شهر مفتوح على حركاته',
-      (t) async {
-    _start();
+  testWidgets('الفواتير: صف لكل شهر بإجماليه وحالته', (t) async {
     await _pump(t);
-
     expect(find.text('الفواتير'), findsOneWidget);
-    // الشهور بأسماء عربية؛ بنطابق على الاسم نفسه عشان أي فرق في شكل الرقم
-    // أو المسافة ما يكسرش الاختبار.
-    // الشهور بأسماء عربية؛ بنطابق على الاسم نفسه عشان شكل الرقم (٢٠٢٦ / 2026)
-    // يختلف بين خطوط التطبيق وبين بيئة التست.
     expect(find.textContaining('ديسمبر'), findsWidgets);
     expect(find.textContaining('نوفمبر'), findsOneWidget);
-    // إجمالي ديسمبر 135 عليك، ونوفمبر 250 عليك.
     expect(find.textContaining('135'), findsWidgets);
     expect(find.textContaining('250'), findsWidgets);
-    // أحدث شهر مفتوح افتراضيًا: حركاته ظاهرة. المطابقة على «· عمولة ·»
-    // (السطر كله: تاريخ · نوع · أوردر) عشان «نسبة العمولة» في كارت الباقة
-    // ما تتخلطش بالحركة.
-    expect(find.textContaining('· عمولة ·'), findsOneWidget);
-    expect(find.textContaining('#326'), findsWidgets);
+    expect(find.text('مسدد جزئيًا'), findsOneWidget);
+    expect(find.text('مسدد'), findsOneWidget);
+    // الدفعات مكانها كارت «الحسابات» — بتظهر مرة واحدة في الصفحة (مفيش تكرار).
+    expect(find.text('إجمالي الدفعات المسجّلة'), findsOneWidget);
   });
 
-  testWidgets('الضغط على شهر بيفتح حركاته', (t) async {
-    _start();
+  testWidgets('مفيش تفصيل قيود في الفواتير: القيود في قسم حسابك مع سحابة',
+      (t) async {
     await _pump(t);
-
-    // نوفمبر مقفول في الأول: حركته مش ظاهرة.
-    expect(find.textContaining('دفعة اتسددت'), findsNothing);
-    await t.ensureVisible(find.textContaining('نوفمبر'));
-    await t.tap(find.textContaining('نوفمبر'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('دفعة اتسددت'), findsOneWidget);
+    // سطر الحركة القديم (تاريخ · نوع · أوردر) اتشال من هنا عن قصد.
+    expect(find.textContaining('· عمولة ·'), findsNothing);
+    expect(find.text('#326'), findsNothing);
   });
 
-  testWidgets('مفيش حركات خالص: القسم مابيظهرش', (t) async {
-    _start(emptyBilling: true);
-    await _pump(t);
-
+  testWidgets('مفيش فواتير خالص: القسم مابيظهرش', (t) async {
+    await _pump(t, emptyBilling: true);
     expect(find.text('الفواتير'), findsNothing);
-    // وباقي الشاشة زي ما هي.
-    expect(find.text('الحسابات'), findsOneWidget);
-    expect(find.text('الباقة الحالية'), findsOneWidget);
   });
 }
