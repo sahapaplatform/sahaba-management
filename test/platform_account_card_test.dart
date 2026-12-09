@@ -111,6 +111,8 @@ void main() {
     expect(find.text('حسابك مع سحابة'), findsOneWidget);
     expect(find.text('إجمالي عمولة الشهر'), findsOneWidget);
     expect(find.text('رسوم البوابة (2.75% + 3 ج)'), findsOneWidget);
+    // الرسم الثابت صفر برضه بيظهر — طلب أحمد ٩ ديسمبر ٢٠٢٦.
+    expect(find.text('رسوم ثابتة على الأوردرات'), findsOneWidget);
     // مصروف الإعلانات صفر — بيظهر بصفر زي ما الطلب، مش بيتخفي.
     expect(find.text('مصروف الإعلانات'), findsOneWidget);
     expect(find.text('0 ج.م'), findsWidgets);
