@@ -15,8 +15,10 @@ class OverviewRepo {
   bool get accountsLoading => _store.accountsLoading;
   bool get accountsError => _store.accountsError;
 
-  /// رد السيرفر لـmerchant/reports (المصدر الصح لأرقام النهاردة).
-  Map<String, dynamic>? get report => _store.report;
+  /// رد السيرفر لـmerchant/reports?range=today (المصدر الصح لأرقام النهاردة).
+  /// 2026-12-10: بيقرا رد «النهاردة» بالذات، مش آخر رد اتحمّل لأي فترة.
+  static const reportRange = 'today';
+  Map<String, dynamic>? get report => _store.reportFor(reportRange);
 
   void addListener(VoidCallback listener) => _store.addListener(listener);
   void removeListener(VoidCallback listener) => _store.removeListener(listener);

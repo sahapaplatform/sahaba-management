@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import '../network/api.dart';
 import '../network/merchant_api.dart';
 import '../utils/format.dart';
+import 'reports_by_range.dart';
 
 /// مصدر البيانات الوحيد للوحة: كل الشاشات بتقرا من هنا، وكل نداء بيمر على
 /// توكن المتجر، فمفيش شاشة بتقدر تشوف غير بيانات متجرها.
@@ -55,10 +56,13 @@ class StoreRepo extends ChangeNotifier {
   Map<String, dynamic>? billingDetail;
 
   // ---------- التقارير ----------
-  Map<String, dynamic>? report;
-  bool reportLoading = false;
-  bool reportError = false;
-  String reportFrom = 'week';
+  // 2026-12-10: رد لكل فترة لوحده (today/week/month). قبل كده كان رد واحد مشترك
+  // بين النظرة العامة والتقارير، فكل تحميل كان بيمسح رد التانية.
+  final ReportsByRange reports = ReportsByRange();
+
+  Map<String, dynamic>? reportFor(String range) => reports.data(range);
+  bool reportLoadingFor(String range) => reports.loading(range);
+  bool reportErrorFor(String range) => reports.error(range);
 
   bool get merchantAvailable => MerchantApi.available;
 
@@ -75,7 +79,7 @@ class StoreRepo extends ChangeNotifier {
     invoiceMonths = [];
     invoiceEntries = [];
     billingDetail = null;
-    report = null;
+    reports.clear();
     hasOlder = false;
     _oldest = null;
     ordersAt = null;
@@ -433,20 +437,16 @@ class StoreRepo extends ChangeNotifier {
   // ===================== التقارير =====================
 
   Future<void> loadReport(String range) async {
-    reportFrom = range;
-    reportLoading = true;
-    reportError = false;
+    reports.start(range);
     notifyListeners();
     try {
       final j = await MerchantApi.get('merchant/reports',
           query: {'range': range});
-      report = j;
-      reportError = false;
+      reports.ok(range, j);
     } catch (e) {
       _fail(e);
-      reportError = true;
+      reports.fail(range);
     } finally {
-      reportLoading = false;
       notifyListeners();
     }
   }
