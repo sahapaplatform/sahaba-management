@@ -8,7 +8,7 @@ class OverviewState extends Equatable {
   final int fresh;
   final num average;
 
-  /// عدد الطلبات المكتملة من رد السيرفر (merchant/reports) — null لو الرد لسه مجاش.
+  /// عدد الطلبات المحسوبة من رد السيرفر (merchant/reports) — null لو الرد لسه مجاش.
   final int? reportOrders;
   final Map<String, dynamic>? subscription;
   final bool loading;
