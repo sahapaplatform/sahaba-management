@@ -46,7 +46,7 @@ class _ReportsView extends StatelessWidget {
       builder: (context, state) {
         final r = state.report;
         final period = _period(state.range);
-        // `orders` من السيرفر = المكتملة بس (الملغي مالوش مبيعات ومش داخل
+        // `orders` من السيرفر = المحسوبة بس (الملغي مالوش مبيعات ومش داخل
         // في المتوسط)، و`cancelled` لوحدها في نفس الفترة. اللي مش راجع = null
         // (مش صفر) عشان الكارت يقول «مش متاح».
         final ordersN = num.tryParse('${r?['orders']}');
@@ -113,7 +113,10 @@ class _ReportsView extends StatelessWidget {
                     SizedBox(
                       width: w,
                       child: StatCard(
-                        label: 'الطلبات المكتملة',
+                        // «طلبات محسوبة» مش «مكتملة»: المحسوب = كل غير الملغي (مؤكد/قيد التحضير/في الطريق/مسلَّم)،
+                        // و«مكتمل» في شاشة الطلبات معناها مسلَّم بس — فالكلمة القديمة كانت بتضلّل المراجع والتاجر.
+                        label: 'طلبات محسوبة',
+                        tip: 'المحسوب = كل الطلبات اللي ماتلغتش. الملغي مش داخل في العدد ولا في المتوسط.',
                         // العدد هنا هو نفس المقام اللي المتوسط بيتقسم عليه.
                         // الملغي مكتوب في السطر التحتاني بلقطة لوحده — مش مدموج
                         // في العدد، عشان المتوسط ما يبانش مناقض للكارت اللي جنبه.
@@ -132,13 +135,13 @@ class _ReportsView extends StatelessWidget {
                         value: _moneyOrNA(r['avg']),
                         icon: Icons.trending_up,
                         color: kWarn,
-                        // المقام مكتوب صراحة: نفس عدد الطلبات المكتملة اللي في
+                        // المقام مكتوب صراحة: نفس عدد الطلبات المحسوبة اللي في
                         // الكارت اللي جنبه، والفترة كمان.
                         sub: ordersN == null
                             ? period
                             : ordersN == 0
-                                ? 'مفيش طلبات مكتملة · $period'
-                                : 'من ${intNum(ordersN)} طلب مكتمل · $period',
+                                ? 'مفيش طلبات محسوبة · $period'
+                                : 'من ${intNum(ordersN)} طلب محسوب · $period',
                       ),
                     ),
                   ],

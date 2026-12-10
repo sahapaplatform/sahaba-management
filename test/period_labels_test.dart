@@ -88,18 +88,18 @@ Future<void> _pump(WidgetTester t, Widget page) async {
 void main() {
   setUpAll(() async => initializeDateFormatting('ar', null));
 
-  testWidgets('التقارير: العدد المكتمل بس، والملغي في سطره، والفترة مكتوبة',
+  testWidgets('التقارير: العدد المحسوب بس، والملغي في سطره، والفترة مكتوبة',
       (t) async {
     _start();
     await _pump(t, const ReportsPage());
 
-    expect(find.text('الطلبات المكتملة'), findsOneWidget);
-    expect(find.text('62'), findsWidgets, reason: 'المكتمل بس، مش 195');
+    expect(find.text('طلبات محسوبة'), findsOneWidget);
+    expect(find.text('62'), findsWidgets, reason: 'المحسوب بس، مش 195');
     expect(find.text('195'), findsNothing,
         reason: 'ده مجموع المكتمل والملغي — مش عدد الطلبات اللي المتوسط بيتقسم عليها');
     expect(find.textContaining('133 ملغي'), findsOneWidget);
     expect(find.textContaining('آخر ٧ أيام'), findsWidgets);
-    expect(find.textContaining('من 62 طلب مكتمل'), findsOneWidget);
+    expect(find.textContaining('من 62 طلب محسوب'), findsOneWidget);
     expect(find.textContaining('95.06'), findsWidgets);
   });
 
@@ -112,7 +112,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.textContaining('النهاردة'), findsWidgets);
-    expect(find.textContaining('من 62 طلب مكتمل · النهاردة'), findsOneWidget);
+    expect(find.textContaining('من 62 طلب محسوب · النهاردة'), findsOneWidget);
   });
 
   testWidgets('التقارير: رد ناقص بيقول «مش متاح» مش 0', (t) async {
@@ -146,7 +146,7 @@ void main() {
     await _pump(t, const OverviewPage());
 
     expect(find.text('متوسط الفاتورة'), findsOneWidget);
-    expect(find.textContaining('النهاردة · من 2 طلب مكتمل'), findsOneWidget);
-    expect(find.textContaining('النهاردة · 3 طلب · 2 مكتمل'), findsOneWidget);
+    expect(find.textContaining('النهاردة · من 2 طلب محسوب'), findsOneWidget);
+    expect(find.textContaining('النهاردة · 3 طلب · 2 محسوب (من غير الملغي)'), findsOneWidget);
   });
 }
