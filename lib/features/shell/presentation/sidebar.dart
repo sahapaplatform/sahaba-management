@@ -95,20 +95,37 @@ class MerchantSidebar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration:
-                        BoxDecoration(color: kBrandTint, borderRadius: BorderRadius.circular(9)),
-                    child: const Icon(Icons.storefront, size: 17, color: kBrand),
-                  ),
-                  const SizedBox(width: 8),
+                  // اسم المتجر نفسه بيفتح «إعدادات المتجر»: التاجر بيبص على اسم
+                  // متجره ويقرب يدوس عليه، وكانت الشريحة ساكتة تمامًا.
                   Expanded(
-                    child: Text(storeName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () => onSelect(routeIndex('store')),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                  color: kBrandTint, borderRadius: BorderRadius.circular(9)),
+                              child: const Icon(Icons.storefront, size: 17, color: kBrand),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(storeName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: kInk)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                   IconButton(
                     tooltip: 'خروج',

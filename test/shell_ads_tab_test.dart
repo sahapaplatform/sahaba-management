@@ -63,6 +63,15 @@ void main() {
     expect(tapped, routeIndex('store'));
   });
 
+  testWidgets('اسم المتجر في الشريحة بيفتح «إعدادات المتجر»', (t) async {
+    var tapped = -1;
+    await _pumpSidebar(t, adsEnabled: false, onSelect: (i) => tapped = i);
+    expect(find.text('متجر تجريبى'), findsOneWidget);
+    await t.tap(find.text('متجر تجريبى'));
+    await t.pumpAndSettle();
+    expect(tapped, routeIndex('store'));
+  });
+
   testWidgets('عنوان مجموعة فيها أكتر من شاشة مابيغيّرش الشاشة', (t) async {
     var tapped = -1;
     await _pumpSidebar(t, adsEnabled: false, onSelect: (i) => tapped = i);
