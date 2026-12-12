@@ -101,6 +101,11 @@ void main() {
     await _pump(t);
 
     expect(find.text('مستحق الشهر'), findsOneWidget);
+    final tip = find.byTooltip(
+        'مستحق الشهر من الطلبات المتسلّمة — مش إجمالي المستحق.');
+    expect(tip, findsOneWidget);
+    await t.tap(tip);
+    await t.pumpAndSettle();
     expect(find.text('مستحق الشهر من الطلبات المتسلّمة — مش إجمالي المستحق.'),
         findsOneWidget);
     expect(find.text('عليك لسحابة'), findsNothing);
