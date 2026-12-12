@@ -317,7 +317,7 @@ class _SubscriptionView extends StatelessWidget {
     final heroLabel = hero > 0
         ? 'سحابة مدينة لك بـ'
         : hero < 0
-        ? 'عليك لسحابة'
+        ? 'مستحق الشهر'
         : 'الحساب متصفي';
 
     return SectionCard(
@@ -326,7 +326,7 @@ class _SubscriptionView extends StatelessWidget {
       // السطر الكبير بيقرا net_after_payments (صافي بعد الدفعات)، وأرقام الدفتر
       // تحته بتقرا القيود. الاتنين بإشارتين متعاكستين، فالتلميح بيقول
       // كل واحد فيهم معناه إيه بدل ما يخلطهم في قاعدة واحدة.
-      tip: 'السطر الكبير = صافي الحساب بعد كل الدفعات المسجّلة: موجب = سحابة مدينة لك، سالب = عليك لسحابة. الأرقام اللي تحته من دفتر الشهر: موجب = عليك، سالب = ليك عند سحابة.',
+      tip: 'مستحق الشهر من الطلبات المتسلّمة — مش إجمالي المستحق.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -776,4 +776,3 @@ class _SubscriptionView extends StatelessWidget {
     );
   }
 }
-

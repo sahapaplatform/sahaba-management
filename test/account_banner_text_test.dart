@@ -7,7 +7,7 @@ void main() {
   test('مستحقات والطلبات شغالة: البانر ميقولش إن الطلبات واقفة', () {
     final t = accountBannerText(
         expired: false, balance: 9.6, canTakeOrders: true, debtOverLimit: false);
-    expect(t, 'عليك مستحقات 9.60 ج.م. الطلبات شغالة، والإعلانات متوقفة لحد السداد.');
+    expect(t, 'إجمالي المستحق 9.60 ج.م. الطلبات شغالة، والإعلانات متوقفة لحد السداد.');
     expect(t.contains('مفيش طلبات'), isFalse);
   });
 
@@ -15,13 +15,13 @@ void main() {
     final t = accountBannerText(
         expired: false, balance: 9.6, canTakeOrders: false, debtOverLimit: false);
     expect(t,
-        'عليك مستحقات 9.60 ج.م. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.');
+        'إجمالي المستحق 9.60 ج.م. بياناتك بتشوفها عادى، بس مفيش طلبات جديدة ولا إعلانات لحد ما تسدد.');
   });
 
   test('السيرفر ما قالش: منأكدش إن الطلبات واقفة', () {
     final t = accountBannerText(
         expired: false, balance: 9.6, canTakeOrders: null, debtOverLimit: false);
-    expect(t, 'عليك مستحقات 9.60 ج.م. بياناتك بتشوفها عادى، والإعلانات متوقفة لحد السداد.');
+    expect(t, 'إجمالي المستحق 9.60 ج.م. بياناتك بتشوفها عادى، والإعلانات متوقفة لحد السداد.');
     expect(t.contains('مفيش طلبات'), isFalse);
     expect(t.contains('الطلبات شغالة'), isFalse);
   });
@@ -30,7 +30,7 @@ void main() {
     final t = accountBannerText(
         expired: false, balance: 600, canTakeOrders: true, debtOverLimit: true);
     expect(t.contains('وصلت حد المديونية'), isTrue);
-    expect(t.startsWith('عليك مستحقات 600 ج.م.'), isTrue);
+    expect(t.startsWith('إجمالي المستحق 600 ج.م.'), isTrue);
   });
 
   test('الاشتراك خلص: رسالة التجديد مش رسالة المستحقات', () {
