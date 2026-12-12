@@ -148,6 +148,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(codeRotatedText), findsOneWidget);
-    expect(find.text('كود المتجر'), findsOneWidget);
+    expect(find.text('كود لوحة التاجر'), findsOneWidget);
   });
 }

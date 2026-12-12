@@ -6,8 +6,8 @@ import '../../../core/theme/app_colors.dart';
 import '../state/login_cubit.dart';
 import '../state/login_state.dart';
 
-/// الدخول بكود المتجر — نفس كود تطبيق الاستقبال، وكل بيانات اللوحة بعد كده
-/// بتاعة المتجر صاحب الكود بس.
+/// الدخول بكود لوحة التاجر — كود منفصل عن كود تطبيق الاستقبال، والسيرفر بيقبل
+/// كود اللوحة بس. وكل بيانات اللوحة بعد كده بتاعة المتجر صاحب الكود.
 class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
@@ -72,7 +72,7 @@ class _LoginFormState extends State<_LoginForm> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'ادخل كود المتجر عشان تشوف طلباتك ومنيوك وتقاريرك',
+                          'ادخل كود لوحة التاجر عشان تشوف طلباتك ومنيوك وتقاريرك',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -127,7 +127,7 @@ class _LoginFormState extends State<_LoginForm> {
                             letterSpacing: 2,
                           ),
                           decoration: InputDecoration(
-                            labelText: 'كود المتجر',
+                            labelText: 'كود لوحة التاجر',
                             hintText: '••••••••••••',
                             errorText: state.error,
                             suffixIcon: IconButton(
