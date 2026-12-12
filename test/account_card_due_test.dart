@@ -94,6 +94,18 @@ void main() {
     expect(find.text('رصيد الدفتر'), findsNothing);
   });
 
+  testWidgets('صافي الشهر يحمل تسمية مستحق الشهر وتوضيح الطلبات المتسلّمة',
+      (t) async {
+    final account = _account()..['net_after_payments'] = -58.43;
+    _start(account);
+    await _pump(t);
+
+    expect(find.text('مستحق الشهر'), findsOneWidget);
+    expect(find.text('مستحق الشهر من الطلبات المتسلّمة — مش إجمالي المستحق.'),
+        findsOneWidget);
+    expect(find.text('عليك لسحابة'), findsNothing);
+  });
+
   testWidgets('سيرفر قديم من غير المفاتيح: البلوك بيختفى، مفيش أصفار كذّابة',
       (t) async {
     _start(_account(withDue: false));
