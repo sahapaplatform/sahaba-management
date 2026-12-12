@@ -26,7 +26,7 @@ jobs:
       - run: flutter pub get
       - name: Regenerate goldens
         run: flutter test --update-goldens test/screens/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: goldens
