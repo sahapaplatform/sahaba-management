@@ -15,7 +15,7 @@ class LoginCubit extends Cubit<LoginState> {
   /// نداء سيرفر: قبل كده النداء كان بيتبعت فاضى واللوحة بتفضل ساكتة تمامًا
   /// (شكوى 2026-12-07: «الحقل بيتمسح واللوحة مابتدخلش ومابترجّعش رسالة»).
   static const minCodeLength = 8;
-  static const emptyCodeText = 'اكتب كود المتجر الأول';
+  static const emptyCodeText = 'اكتب كود لوحة التاجر الأول';
   static const shortCodeText = 'الكود ناقص، اتأكد إنك كتبته كامل';
   static const unknownErrorText = 'مقدرناش ندخّلك، جرّب تاني';
 
