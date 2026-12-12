@@ -12,7 +12,7 @@ class MerchantApi {
   static bool available = true;
 
   static Future<dynamic> _call(String method, String path,
-      {Object? body, Map<String, String>? query}) async {
+      {Object? body, Map<String, String>? query, Duration? timeout}) async {
     if (!available) throw ApiError(404, 'MERCHANT_API_MISSING');
     try {
       return await Api.call(
@@ -21,17 +21,20 @@ class MerchantApi {
         body: body,
         query: query,
         base: Config.merchantBase,
+        timeout: timeout ?? const Duration(seconds: 30),
       );
     } on ApiError catch (e) {
-      if (e.status == 404) available = false;
+      // 404 من مسار مش موجود = الدالة لسه مش منشورة. أما NOT_FOUND فمعناها
+      // العنصر نفسه مش موجود (صنف اتحذف مثلاً) ومالهاش علاقة بالخدمة.
+      if (e.status == 404 && e.code != 'NOT_FOUND') available = false;
       rethrow;
     }
   }
 
   static Future<Map<String, dynamic>> get(String path,
-          {Map<String, String>? query}) async =>
+          {Map<String, String>? query, Duration? timeout}) async =>
       Map<String, dynamic>.from(
-          (await _call('GET', path, query: query) as Map));
+          (await _call('GET', path, query: query, timeout: timeout) as Map));
 
   static Future<Map<String, dynamic>> send(String method, String path,
           {Object? body}) async =>

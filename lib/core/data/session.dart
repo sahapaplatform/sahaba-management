@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/config.dart';
+import '../constants/api_errors.dart';
 import '../network/api.dart';
 import 'store_repo.dart';
 
@@ -17,30 +18,64 @@ class Session extends ChangeNotifier {
   bool busy = false;
   String? error;
 
+  /// رسالة بتفضل لشاشة الدخول بعد ما الجلسة تقع (كود اتغيّر / توكن قديم).
+  /// مش `error` بتاع محاولة الدخول — دي بتتقرا مرة واحدة في `LoginCubit`.
+  String? notice;
+
   bool get signedIn => store != null;
 
   /// بنقرا التوكن والمتجر من تخزين المتصفح قبل أول رسمة.
+  ///
+  /// التخزين ده بيتكتب من إصدارات مختلفة من اللوحة، فالقيمة ممكن تكون محفوظة
+  /// بشكل قديم (خريطة بدل نص). قراءة `getString` بترمى TypeError في الحالة دى
+  /// والرسمة بتقف على اللوجو للأبد من غير أى رسالة، فبنقرا بحذر: أى قيمة مش
+  /// نص، أو نص مش JSON، بتتمسح والشاشة تروح لشاشة الكود بدل ما اللوحة تقع.
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString(Config.tokenKey);
-    final s = prefs.getString(Config.storeKey);
-    if (t != null && s != null) {
-      Api.token = t;
-      try {
-        store = Map<String, dynamic>.from(jsonDecode(s) as Map);
-      } catch (_) {
-        store = null;
-      }
-      // توكن قديم ومتجر متوقف: أول نداء هيرجّع 403 ونطلع برة بهدوء.
+    String? t;
+    String? s;
+    try {
+      t = _asText(prefs.get(Config.tokenKey));
+      s = _asText(prefs.get(Config.storeKey));
+    } catch (_) {
+      t = null;
+      s = null;
     }
+    Map<String, dynamic>? parsed;
+    if (t != null && s != null) {
+      try {
+        final d = jsonDecode(s);
+        if (d is Map) parsed = Map<String, dynamic>.from(d);
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    if (t == null || parsed == null) {
+      // جلسة بشكل قديم أو ناقصة: بنمسحها ونرجع لشاشة الدخول.
+      await prefs.remove(Config.tokenKey);
+      await prefs.remove(Config.storeKey);
+      Api.token = null;
+      store = null;
+      ready = true;
+      notifyListeners();
+      return;
+    }
+    Api.token = t;
+    store = parsed;
+    // توكن قديم ومتجر متوقف: أول نداء هيرجّع 403 ونطلع برة بهدوء.
     ready = true;
     notifyListeners();
   }
+
+  /// القيمة من التخزين كنص. أى شكل تانى (خريطة/قائمة/رقم) مش صالح كجلسة،
+  /// فبيرجع null بدل ما يرمى.
+  static String? _asText(Object? v) => v is String ? v : null;
 
   Future<bool> login(String code) async {
     if (busy) return false;
     busy = true;
     error = null;
+    notice = null;
     notifyListeners();
     try {
       final j = await Api.activate(code);
@@ -55,15 +90,10 @@ class Session extends ChangeNotifier {
       StoreRepo.i.reset();
       return true;
     } on ApiError catch (e) {
-      error = switch (e.code) {
-        'INVALID_CODE' => 'الكود غلط، تأكد منه وجرّب تاني',
-        'STORE_DEACTIVATED' => 'المتجر موقوف حاليًا، كلّم الدعم',
-        'WRONG_APP_CODE' => 'الكود ده مش كود لوحة التاجر',
-        _ => 'مقدرناش نفعّل، جرّب تاني',
-      };
+      error = loginErrorText(e);
       return false;
     } catch (_) {
-      error = 'مفيش اتصال بالنت، جرّب تاني';
+      error = networkErrorText;
       return false;
     } finally {
       busy = false;
@@ -74,6 +104,7 @@ class Session extends ChangeNotifier {
   Future<void> logout() async {
     Api.token = null;
     store = null;
+    notice = null;
     StoreRepo.i.reset();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(Config.tokenKey);
@@ -81,10 +112,20 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// الجلسة بقت مش صالحة (401 من غير ما التوكن يتجدد): بنرجع لشاشة الدخول.
-  Future<void> expire() async {
+  /// الجلسة بقت مش صالحة (401 من غير ما التوكن يتجدد): بنرجع لشاشة الدخول
+  /// **بسببها** — «انتهت الجلسة» أو «كود الدخول اتغيّر» لو السيرفر رفض التجديد
+  /// بكود `MERCHANT_CODE_ROTATED`. الرجوع الصامت كان بيخلي التاجر فاكر إن
+  /// اللوحة بايظة (شكوى ٢٠٢٦-١٢-٠٧).
+  Future<void> expire({String? code, String? message}) async {
     if (store == null) return;
-    error = 'انتهت الجلسة، ادخل الكود تانى';
+    final reason = code ?? Api.refreshErrorCode ?? Api.lastAuthError?.code;
+    final text = message ?? Api.refreshErrorText ?? Api.lastAuthError?.message;
+    Api.refreshErrorCode = null;
+    Api.refreshErrorText = null;
+    Api.lastAuthError = null;
+    error = null;
     await logout();
+    notice = sessionNoticeText(reason, text);
+    notifyListeners();
   }
 }

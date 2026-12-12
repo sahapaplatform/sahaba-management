@@ -1,47 +1,45 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/session.dart';
-import '../../../core/data/store_repo.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/utils/subscription_state.dart';
 import '../../../core/widgets/common_widgets.dart';
+import '../domain/overview_repo.dart';
+import '../state/overview_cubit.dart';
+import '../state/overview_state.dart';
 
 /// نظرة عامة: أرقام النهاردة، حالة الباقة، وآخر الطلبات.
-class OverviewPage extends StatefulWidget {
+class OverviewPage extends StatelessWidget {
   const OverviewPage({super.key});
-  @override
-  State<OverviewPage> createState() => _OverviewPageState();
-}
-
-class _OverviewPageState extends State<OverviewPage> {
-  final repo = StoreRepo.i;
-
-  @override
-  void initState() {
-    super.initState();
-    repo.loadOrders();
-    repo.loadAccounts();
-  }
-
-  List<Map<String, dynamic>> get _today {
-    final now = DateTime.now();
-    return repo.orders.where((o) {
-      final d = DateTime.tryParse('${o['created_at']}')?.toLocal();
-      return d != null && d.year == now.year && d.month == now.month && d.day == now.day;
-    }).toList();
-  }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: repo,
-      builder: (context, _) {
-        final today = _today;
-        final sales = today
-            .where((o) => '${o['status']}' != 'cancelled')
-            .fold<num>(0, (a, o) => a + (num.tryParse('${o['total'] ?? 0}') ?? 0));
-        final fresh = today.where((o) => '${o['status']}' == 'new').length;
-        final avg = today.isEmpty ? 0 : sales / today.length;
+    return BlocProvider(
+      create: (_) => OverviewCubit(OverviewRepo())..start(),
+      child: const _OverviewView(),
+    );
+  }
+}
+
+class _OverviewView extends StatelessWidget {
+  const _OverviewView();
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<OverviewCubit>();
+    return BlocBuilder<OverviewCubit, OverviewState>(
+      builder: (context, state) {
+        final today = state.today;
+        final sales = state.sales;
+        final fresh = state.fresh;
+        final avg = state.average;
+        // المقام اللي متوسط الفاتورة بيتقسم عليه: الطلبات المحسوبة بس
+        // (الملغي مالوش مبيعات). بنكتبه على الكارت نفسه عشان الرقم ما يبانش
+        // متناقض مع كارت التقارير اللي بفترة تانية.
+        final completed = state.reportOrders ??
+            today.where((o) => '${o['status']}' != 'cancelled').length;
 
         return ListView(
           padding: const EdgeInsets.all(18),
@@ -51,16 +49,16 @@ class _OverviewPageState extends State<OverviewPage> {
               sub: 'ملخص شغل النهاردة',
               actions: [
                 OutlinedButton.icon(
-                  onPressed: () => repo.loadOrders(),
+                  onPressed: cubit.refresh,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: const Text('تحديث'),
                 ),
               ],
             ),
-            if (repo.ordersLoading && repo.orders.isEmpty)
+            if (state.loading && state.orders.isEmpty)
               const Loader()
-            else if (repo.ordersError && repo.orders.isEmpty)
-              ErrorBox(onRetry: repo.loadOrders)
+            else if (state.error && state.orders.isEmpty)
+              ErrorBox(onRetry: cubit.refresh)
             else ...[
               LayoutBuilder(builder: (context, c) {
                 final cols = c.maxWidth > 900 ? 4 : (c.maxWidth > 560 ? 2 : 1);
@@ -75,7 +73,14 @@ class _OverviewPageState extends State<OverviewPage> {
                         label: 'مبيعات النهاردة',
                         value: money(sales),
                         icon: Icons.payments_outlined,
-                        sub: '${today.where((o) => '${o['status']}' != 'cancelled').length} طلب',
+                        // «عدد الطلبات» = كل اللي دخل النهاردة، بما فيه الملغي؛ والمحسوب بيتكتب جنبه.
+                        // من غير كده التاجر بيشوف ٢ هنا و١٠ في الطلبات ومش عارف مين الصح.
+                        // «محسوب» مش «مكتمل»: المحسوب = كل غير الملغي (مؤكد/قيد التحضير/في الطريق/مسلَّم)،
+                        // و«مكتمل» في شاشة الطلبات معناها مسلَّم بس — فالكلمة القديمة كانت بتضلّل.
+                        tip: 'المحسوب في المبيعات = الطلبات اللي ماتلغتش: المؤكد وقيد التحضير وفي الطريق والمسلَّم.',
+                        sub: today.isEmpty
+                            ? 'النهاردة · مفيش طلبات'
+                            : 'النهاردة · ${today.length} طلب · $completed محسوب (من غير الملغي)',
                       ),
                     ),
                     SizedBox(
@@ -85,6 +90,8 @@ class _OverviewPageState extends State<OverviewPage> {
                         value: intNum(fresh),
                         icon: Icons.notifications_active_outlined,
                         color: fresh > 0 ? kWarn : kMuted,
+                        // الرقم ده كل الطلبات المستنية، مش طلبات النهاردة،
+                        // فالنص مابيقولش «النهاردة» عشان مايكدبش على التاجر.
                         sub: fresh > 0 ? 'مستنية تأكيدك' : 'مفيش جديد',
                       ),
                     ),
@@ -95,14 +102,19 @@ class _OverviewPageState extends State<OverviewPage> {
                         value: money(avg),
                         icon: Icons.receipt_outlined,
                         color: kInfo,
+                        // الفترة والمقام على الكارت: ١٨٩.٩١ ÷ ٢ = ٩٤.٩٥ النهاردة،
+                        // وفي التقارير رقم تاني لفترة تانية — كل واحد مكتوب جنبه فترته.
+                        sub: completed == 0
+                            ? 'النهاردة · مفيش طلبات محسوبة'
+                            : 'النهاردة · من $completed طلب محسوب',
                       ),
                     ),
                     SizedBox(
                       width: w,
                       child: _PlanCard(
-                        sub: repo.subscription,
-                        hidden: repo.accountsHidden,
-                        loading: repo.accountsLoading,
+                        sub: state.subscription,
+                        error: state.accountsError,
+                        loading: state.accountsLoading,
                       ),
                     ),
                   ],
@@ -112,7 +124,7 @@ class _OverviewPageState extends State<OverviewPage> {
               SectionCard(
                 title: 'آخر الطلبات',
                 icon: Icons.receipt_long_outlined,
-                child: repo.orders.isEmpty
+                child: state.orders.isEmpty
                     ? const EmptyState(
                         icon: Icons.receipt_long_outlined,
                         text: 'مفيش طلبات لسه',
@@ -120,7 +132,7 @@ class _OverviewPageState extends State<OverviewPage> {
                       )
                     : Column(
                         children: [
-                          for (final o in repo.orders.take(6)) _OrderLine(o),
+                          for (final o in state.orders.take(6)) _OrderLine(o),
                         ],
                       ),
               ),
@@ -134,9 +146,9 @@ class _OverviewPageState extends State<OverviewPage> {
 
 class _PlanCard extends StatelessWidget {
   final Map<String, dynamic>? sub;
-  final bool hidden;
+  final bool error;
   final bool loading;
-  const _PlanCard({required this.sub, required this.hidden, required this.loading});
+  const _PlanCard({required this.sub, required this.error, required this.loading});
 
   @override
   Widget build(BuildContext context) {
@@ -146,13 +158,13 @@ class _PlanCard extends StatelessWidget {
         child: Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))),
       );
     }
-    if (hidden) {
+    if (error) {
       return const StatCard(
         label: 'الباقة',
         value: '—',
         icon: Icons.workspace_premium_outlined,
         color: kMuted,
-        sub: 'مش ظاهرة من إعدادات المنصة',
+        sub: 'مقدرناش نجيب الباقة، جرّب تحديث',
       );
     }
     final s = sub;
@@ -164,15 +176,21 @@ class _PlanCard extends StatelessWidget {
         color: kMuted,
       );
     }
-    final left = (s['days_left'] as num?) ?? 0;
-    final active = s['active'] == true;
-    final c = !active ? kDanger : (left <= 3 ? kWarn : kBrand);
+    final st = subStateOf(s);
+    final c = st.phase == SubPhase.expired || st.phase == SubPhase.cancelled
+        ? kDanger
+        : st.phase == SubPhase.scheduled
+            ? kMuted
+            : (st.live && st.daysLeft != null && st.daysLeft! <= 3 ? kWarn : kBrand);
     return StatCard(
       label: 'الباقة',
-      value: '${s['plan_name'] ?? '—'}',
+      value: st.planName.isEmpty ? '—' : st.planName,
       icon: Icons.workspace_premium_outlined,
       color: c,
-      sub: active ? 'فاضل $left يوم' : 'منتهية',
+      sub: st.shortLine,
+      // اسم الباقة بيوصل ٣٥ حرف — سطر واحد كان بيقصه بـ«…».
+      valueMaxLines: 2,
+      valueFontSize: 16,
     );
   }
 }

@@ -1,6 +1,15 @@
 .dart_tool/
+.flutter-plugins-dependencies
 build/
 dist/
 .packages
 *.log
 .idea/
+
+
+# Local env files (never commit secrets)
+.env
+.env.*
+
+# Golden test failure output
+test/screens/failures/

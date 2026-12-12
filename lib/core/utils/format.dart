@@ -16,6 +16,14 @@ String money(num? v) {
 
 String intNum(num? v) => _int.format((v ?? 0).round());
 
+final _month = DateFormat('MMMM yyyy', 'ar');
+
+/// «ديسمبر ٢٠٢٦» من مفتاح شهر زى `2026-12`.
+String monthLabel(String key) {
+  final d = DateTime.tryParse('$key-01');
+  return d == null ? key : _month.format(d);
+}
+
 String dateOf(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso)?.toLocal();
@@ -42,6 +50,15 @@ String _unit(int n, String one, String two, String many) {
   return '$n $one';
 }
 
+/// عدد الأيام بالعربي الصح: يوم، يومين، 3 أيام، 15 يوم.
+/// نفس القاعدة المستخدمة في أي مكان بيعرض عدد أيام.
+String formatDaysAr(int n) {
+  if (n == 1) return 'يوم';
+  if (n == 2) return 'يومين';
+  if (n <= 10) return '$n أيام';
+  return '$n يوم';
+}
+
 /// عدد الأصناف بالعربي الصح: صنف واحد، صنفين، 3 أصناف، 15 صنف.
 String itemsCount(int n) {
   if (n == 1) return 'صنف واحد';
@@ -50,11 +67,16 @@ String itemsCount(int n) {
   return '$n صنف';
 }
 
+/// الساعة اللي التطبيق بيحسب عليها «النهاردة» و«قبل كام» ووقت آخر تحميل.
+/// في التشغيل العادي دي الساعة الحقيقية. التستات بتثبّتها على وقت واحد
+/// عشان اللقطات ما تتغيّرش بين تشغيلة وتشغيلة.
+DateTime Function() clockNow = DateTime.now;
+
 /// «قبل كام» بالعربي المختصر.
 String ago(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '—';
-  final diff = DateTime.now().difference(d);
+  final diff = clockNow().difference(d);
   if (diff.inMinutes < 1) return 'دلوقتى';
   if (diff.inMinutes < 60) return 'قبل ${_unit(diff.inMinutes, 'دقيقة', 'دقيقتين', 'دقايق')}';
   if (diff.inHours < 24) return 'قبل ${_unit(diff.inHours, 'ساعة', 'ساعتين', 'ساعات')}';

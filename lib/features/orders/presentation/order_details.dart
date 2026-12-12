@@ -101,7 +101,9 @@ class _OrderDetails extends StatelessWidget {
             if ((num.tryParse('${o['coupon_discount'] ?? 0}') ?? 0) > 0)
               _moneyRow('خصم', -(num.tryParse('${o['coupon_discount']}') ?? 0)),
             if ((num.tryParse('${o['delivery_fee'] ?? 0}') ?? 0) > 0)
-              _moneyRow('التوصيل', o['delivery_fee']),
+              // لما سحابة اللي بتوصّل، الرسوم دي مش فلوس التاجر — بنسمّيها باسمها.
+              _moneyRow('${o['delivery_by']}' == 'sahaba' ? 'التوصيل على سحابة' : 'التوصيل',
+                  o['delivery_fee']),
             if ((num.tryParse('${o['service_fee'] ?? 0}') ?? 0) > 0)
               _moneyRow('رسوم الخدمة', o['service_fee']),
             const Divider(height: 18),
