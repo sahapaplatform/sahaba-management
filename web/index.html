@@ -95,19 +95,22 @@
       }
 
       // تقدّم حقيقي مربوط بالملفات اللي بتتحمّل فعلاً: كل ملف خلص بيضيف وزنه.
-      // الأوزان من القياس: wasm ~1.55 م.ب، main.dart.js ~0.93 م.ب، والباقي صغير.
+      // الأوزان من القياس: wasm ~1.55 م.ب، مدخل التطبيق ~0.93 م.ب، والباقي صغير.
       var weight = {
         'flutter_bootstrap.js': 4,
         'canvaskit.js': 5,
-        'canvaskit.wasm': 58,
-        'main.dart.js': 23
+        'canvaskit.wasm': 58
       };
+      // مدخل التطبيق (main.dart.*) — اسمه بياخد هاش محتوى في بيلد الويب، فبنطابقه بالبداية
+      // بدل الاسم الكامل، عشان الشريط يفضل بيتحرك زي الأول.
+      var entryWeight = 23;
       if (window.PerformanceObserver) {
         try {
           new PerformanceObserver(function (list) {
             list.getEntries().forEach(function (e) {
               var n = (e.name || '').split('/').pop().split('?')[0];
               if (weight[n]) { target = Math.min(92, target + weight[n]); delete weight[n]; }
+              else if (/^main\.dart\./.test(n)) { target = Math.min(92, target + entryWeight); entryWeight = 0; }
             });
           }).observe({ type: 'resource', buffered: true });
         } catch (_) {}
