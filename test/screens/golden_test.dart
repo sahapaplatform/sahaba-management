@@ -230,6 +230,16 @@ void main() {
   testWidgets('لقطة login', (tester) async {
     useFakeServer(FakeServer());
     await _pump(tester, _plain(const LoginPage()), size: _sizes['desktop']!);
+    // شعار الصفحة Image.asset، وفك تشفيره async: من غير precache اللقطة بتطلع
+    // من غير الشعار على حسب توقيت الران (حصل فعلًا ١٢ ديسمبر). precache بيخلي
+    // اللقطة ثابتة على أي بيئة.
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/images/logo.png'),
+        tester.element(find.byType(LoginPage)),
+      );
+    });
+    await tester.pump();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/login_desktop.png'),
