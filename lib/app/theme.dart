@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_colors.dart';
 
+/// خط اللوحة. أي TextStyle في الثيم بيستبدل الستايل الافتراضي (زي chipTheme.labelStyle)
+/// لازم ياخده معاه، وإلا Flutter بيرجع لخط المنصة اللي مفيهوش عربي على الويب ⇒ مربعات.
+const kFont = 'Cairo';
+
 /// ثيم اللوحة الوحيد: Material 3، خط Cairo، ولون سحابة الأخضر.
 ThemeData buildTheme() => ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: kBrand).copyWith(primary: kBrand),
@@ -28,7 +32,7 @@ ThemeData buildTheme() => ThemeData(
         scrolledUnderElevation: 1,
         shadowColor: kLine,
         centerTitle: false,
-        titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kInk),
+        titleTextStyle: TextStyle(fontFamily: kFont, fontSize: 18, fontWeight: FontWeight.w800, color: kInk),
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
@@ -46,7 +50,7 @@ ThemeData buildTheme() => ThemeData(
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 44),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontFamily: kFont, fontSize: 14.5, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
@@ -65,8 +69,8 @@ ThemeData buildTheme() => ThemeData(
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        hintStyle: const TextStyle(color: kMuted, fontSize: 13.5),
-        labelStyle: const TextStyle(fontSize: 13.5, color: kMuted),
+        hintStyle: const TextStyle(fontFamily: kFont, color: kMuted, fontSize: 13.5),
+        labelStyle: const TextStyle(fontFamily: kFont, fontSize: 13.5, color: kMuted),
         border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: const BorderSide(color: kLine)),
@@ -94,20 +98,20 @@ ThemeData buildTheme() => ThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        titleTextStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: kInk),
+        titleTextStyle: const TextStyle(fontFamily: kFont, fontSize: 17, fontWeight: FontWeight.w800, color: kInk),
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: kBrand),
       chipTheme: ChipThemeData(
         backgroundColor: kBrandTint,
-        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
+        labelStyle: const TextStyle(fontFamily: kFont, fontSize: 12, fontWeight: FontWeight.w600, color: kInk),
         side: BorderSide.none,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       ),
       tabBarTheme: const TabBarThemeData(
         labelColor: kBrand,
         unselectedLabelColor: kMuted,
-        labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-        unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w500, fontSize: 13.5),
+        labelStyle: TextStyle(fontFamily: kFont, fontWeight: FontWeight.w700, fontSize: 13.5),
+        unselectedLabelStyle: TextStyle(fontFamily: kFont, fontWeight: FontWeight.w500, fontSize: 13.5),
         indicatorColor: kBrand,
         dividerColor: kLine,
       ),
