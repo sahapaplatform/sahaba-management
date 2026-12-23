@@ -68,6 +68,15 @@
     window.__firstFrame = false;
     window.addEventListener('flutter-first-frame', function () { window.__firstFrame = true; });
   </script>
+  <!--
+    Flutter web بيرسم عناصر الـsemantics على إحداثيات من الشمال لليمين، لكن
+    الـhost بيورث dir=rtl من عنصر html، فمستطيلات الضغط بتتزحلق بمقدار عنصر
+    كامل: الضغط على عنصر في القايمة بيفتح اللي جنبه. سطر واحد بيرجّع الـhost
+    لمساحة إحداثيات ltr، والرسم نفسه مش بيتأثر.
+  -->
+  <style>
+    flt-semantics-host { direction: ltr; }
+  </style>
 </head>
 <body>
   <div id="splash">
