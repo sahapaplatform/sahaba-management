@@ -5,9 +5,9 @@ import 'package:intl/intl.dart';
 final _money = NumberFormat('#,##0.00', 'en');
 final _moneyShort = NumberFormat('#,##0.##', 'en');
 final _int = NumberFormat('#,##0', 'en');
-final _date = DateFormat('d MMM yyyy', 'ar');
-final _dateTime = DateFormat('d MMM yyyy - h:mm a', 'ar');
-final _time = DateFormat('h:mm a', 'ar');
+final _monthName = DateFormat('MMMM', 'ar');
+/// «ديسمبر» — أسماء الشهور بس، من غير أرقام (الأرقام بتتكتب لاتينية).
+String arMonth(DateTime d) => _monthName.format(d);
 
 String money(num? v) {
   final d = (v ?? 0).toDouble();
@@ -16,30 +16,42 @@ String money(num? v) {
 
 String intNum(num? v) => _int.format((v ?? 0).round());
 
-final _month = DateFormat('MMMM yyyy', 'ar');
+
 
 /// «ديسمبر ٢٠٢٦» من مفتاح شهر زى `2026-12`.
 String monthLabel(String key) {
   final d = DateTime.tryParse('$key-01');
-  return d == null ? key : _month.format(d);
+  return d == null ? key : '${arMonth(d)} ${d.year}';
 }
 
 String dateOf(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso)?.toLocal();
-  return d == null ? '—' : _date.format(d);
+  return d == null ? '—' : '${d.day} ${arMonth(d)} ${d.year}';
 }
 
 String dateTimeOf(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso)?.toLocal();
-  return d == null ? '—' : _dateTime.format(d);
+  return d == null ? '—' : '${d.day} ${arMonth(d)} ${d.year} - ${clockOf(d)}';
+}
+
+/// ساعة بالعربي بأرقام لاتينية: `5:09 م`.
+///
+/// `DateFormat('h:mm a', 'ar')` بيطلع الأرقام الهندية (٥:٠٩)، والخط المستخدم في
+/// اللوحة بيرسمها صغيرة/مكسورة فالسطر يبان زي «0:.. م» (شكوى المراجع على
+/// تبويب الطلبات). باقي اللوحة كلها أرقامها لاتينية، فبنكتب الوقت بنفس الأسلوب:
+/// ساعة:دقيقة كاملة + ص/م.
+String clockOf(DateTime d) {
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  final m = d.minute.toString().padLeft(2, '0');
+  return '$h:$m ${d.hour < 12 ? 'ص' : 'م'}';
 }
 
 String timeOf(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso)?.toLocal();
-  return d == null ? '—' : _time.format(d);
+  return d == null ? '—' : clockOf(d);
 }
 
 /// مفرد/مثنى/جمع بالعربي المصري: 1 دقيقة، دقيقتين، 5 دقايق، 15 دقيقة.
@@ -83,11 +95,11 @@ String ago(String? iso) {
   return 'قبل ${_unit(diff.inDays, 'يوم', 'يومين', 'أيام')}';
 }
 
-/// 14:30 → ٢:٣٠ م
+/// 14:30 → 2:30 م (أرقام لاتينية زي باقي اللوحة — كانت بتطلع ٢:٣٠)
 String clock(String? hhmm) {
   if (hhmm == null || hhmm.length < 5) return '—';
   final parts = hhmm.split(':');
   final h = int.tryParse(parts[0]) ?? 0;
   final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-  return _time.format(DateTime(2000, 1, 1, h, m));
+  return clockOf(DateTime(2000, 1, 1, h, m));
 }
