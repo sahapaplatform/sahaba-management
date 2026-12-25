@@ -157,6 +157,34 @@ void main() {
     expect(find.text('الصوص'), findsOneWidget);
   });
 
+  testWidgets('الإضافات: أقل عدد اختيارات مطلوب (min_select)', (t) async {
+    await t.pumpWidget(const MaterialApp(locale: Locale('ar'), home: Scaffold(body: AddonsPage())));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تعديل المجموعة'));
+    await t.pumpAndSettle();
+    // الأول = اسم المجموعة، التانى = أقل عدد اختيارات
+    await t.enterText(find.byType(TextField).at(1), '1');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+
+    final patch = srv.calls.firstWhere((c) => hit(c, 'PATCH', '/modifier-groups/g1'));
+    expect(patch.contains('"min_select":1'), isTrue);
+    expect(find.text('إجبارى • 1 اختيار'), findsOneWidget);
+  });
+
+  testWidgets('الإضافات: رقم أكبر من الخيارات المفعّلة ميتحفظش', (t) async {
+    await t.pumpWidget(const MaterialApp(locale: Locale('ar'), home: Scaffold(body: AddonsPage())));
+    await t.pumpAndSettle();
+    await t.tap(find.text('تعديل المجموعة'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(1), '2');
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+
+    expect(find.text('الرقم أكبر من عدد الخيارات المفعّلة (1).'), findsOneWidget);
+    expect(srv.calls.any((c) => hit(c, 'PATCH', '/modifier-groups/g1')), isFalse);
+  });
+
   testWidgets('الإضافات: خيار جديد بسعره', (t) async {
     await t.pumpWidget(const MaterialApp(locale: Locale('ar'), home: Scaffold(body: AddonsPage())));
     await t.pumpAndSettle();
