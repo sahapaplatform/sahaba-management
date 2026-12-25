@@ -149,14 +149,28 @@ class _HoursView extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: kLine),
         ),
-        child: Row(children: [
-          Text('$label ',
-              style: const TextStyle(fontSize: 11.5, color: kMuted)),
-          const Spacer(),
-          Text(clock(value),
-              style: const TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w700, color: kInk)),
-        ]),
+        // الأرقام اللاتينية في الوقت (2:30 م) أعرض من الهندية، فعلى 390px
+        // الـRow كان بيفيض 2px والوقت بيتقطع. الوقت بيتصغّر لوحده لو المساحة
+        // ضاقت، وعلى العرض الواسع بيرسم زي ما هو بالظبط.
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('$label ',
+                style: const TextStyle(fontSize: 11.5, color: kMuted)),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(clock(value),
+                    maxLines: 1,
+                    style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: kInk)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
