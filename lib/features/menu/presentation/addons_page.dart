@@ -32,6 +32,14 @@ class _AddonsView extends StatelessWidget {
   Future<void> _groupSheet(BuildContext context, AddonsCubit cubit,
       [Map<String, dynamic>? g]) async {
     final name = TextEditingController(text: '${g?['name'] ?? ''}');
+    // أقل عدد اختيارات مطلوب من المجموعة: 0 = اختيارى. الرقم مينفعش يزيد عن الخيارات المفعّلة.
+    final minSel = TextEditingController(
+        text: '${(num.tryParse('${g?['min_select'] ?? 0}') ?? 0).toInt()}');
+    final activeOptions = g == null
+        ? 0
+        : (((g['options'] as List?) ?? const [])
+            .where((o) => (o as Map)['is_active'] != false)
+            .length);
     String? err;
     StateSetter? refresh;
     await showFormSheet(
@@ -50,6 +58,21 @@ class _AddonsView extends StatelessWidget {
           const SizedBox(height: 8),
           const Text('بعد الحفظ ضيف الخيارات وأسعارها جوه المجموعة، وبعدها اربطها بالأصناف من المنيو.',
               style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7)),
+          if (g != null) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: minSel,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'أقل عدد اختيارات مطلوب',
+                hintText: '0 = اختيارى',
+                helperText: activeOptions == 0
+                    ? 'ضيف خيارات للمجموعة الأول، وبعدها تقدر تطلب اختيار منها.'
+                    : 'العميل لازم يختار من المجموعة دى $activeOptions خيار كأقصى حد.',
+                helperMaxLines: 2,
+              ),
+            ),
+          ],
           if (err != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -63,11 +86,25 @@ class _AddonsView extends StatelessWidget {
           refresh?.call(() {});
           return false;
         }
+        final min = int.tryParse(minSel.text.trim());
+        if (g != null && (min == null || min < 0)) {
+          err = 'اكتب عدد صحيح (0 يعنى اختيارى)';
+          refresh?.call(() {});
+          return false;
+        }
+        if (g != null && min! > activeOptions) {
+          err = activeOptions == 0
+              ? 'المجموعة ملهاش خيارات مفعّلة، فمينفعش تطلب اختيار منها.'
+              : 'الرقم أكبر من عدد الخيارات المفعّلة ($activeOptions).';
+          refresh?.call(() {});
+          return false;
+        }
         try {
           if (g == null) {
             await cubit.createGroup(name.text.trim());
           } else {
-            await cubit.updateGroup('${g['id']}', {'name': name.text.trim()});
+            await cubit.updateGroup('${g['id']}',
+                {'name': name.text.trim(), 'min_select': min});
           }
           if (context.mounted) toast(context, g == null ? 'اتضافت المجموعة' : 'اتعدلت المجموعة');
           return true;
@@ -266,10 +303,12 @@ class _GroupCard extends StatelessWidget {
         .toList();
     final items = ((g['item_ids'] as List?) ?? const []).length;
     final active = g['is_active'] != false;
+    final minRequired = (num.tryParse('${g['min_select'] ?? 0}') ?? 0).toInt();
     return SectionCard(
       title: '${g['name']}',
       icon: Icons.tune,
       actions: [
+        if (minRequired > 0) Pill('إجبارى • $minRequired اختيار', kDanger),
         Pill(active ? 'شغالة' : 'مقفولة', active ? kBrand : kMuted),
         Switch(
           value: active,
